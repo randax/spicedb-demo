@@ -5,6 +5,8 @@ import com.authzed.api.v1.CheckPermissionResponse;
 import com.authzed.api.v1.Consistency;
 import com.authzed.api.v1.LookupResourcesRequest;
 import com.authzed.api.v1.LookupResourcesResponse;
+import com.authzed.api.v1.LookupSubjectsRequest;
+import com.authzed.api.v1.LookupSubjectsResponse;
 import com.authzed.api.v1.ObjectReference;
 import com.authzed.api.v1.PermissionsServiceGrpc;
 import com.authzed.api.v1.SubjectReference;
@@ -152,6 +154,45 @@ public class AuthorizationServiceImpl implements AuthorizationService {
             long duration = System.currentTimeMillis() - startTime;
             log.error("Lookup failed: user:{} can {} {} - {} ({}ms)",
                     userId, permission, resourceType, e.getMessage(), duration, e);
+            return List.of();
+        }
+    }
+
+    @Override
+    public List<String> lookupSubjects(String subjectType, String permission, String resourceType, String resourceId) {
+        log.debug("Looking up subjects: {}s that can {} {}:{}", subjectType, permission, resourceType, resourceId);
+
+        long startTime = System.currentTimeMillis();
+
+        try {
+            LookupSubjectsRequest request = LookupSubjectsRequest.newBuilder()
+                    .setConsistency(Consistency.newBuilder().setFullyConsistent(true).build())
+                    .setResource(ObjectReference.newBuilder()
+                            .setObjectType(resourceType)
+                            .setObjectId(resourceId)
+                            .build())
+                    .setPermission(permission)
+                    .setSubjectObjectType(subjectType)
+                    .build();
+
+            Iterator<LookupSubjectsResponse> responseIterator = permissionsStub.lookupSubjects(request);
+
+            List<String> subjectIds = new ArrayList<>();
+            while (responseIterator.hasNext()) {
+                LookupSubjectsResponse response = responseIterator.next();
+                subjectIds.add(response.getSubject().getSubjectObjectId());
+            }
+
+            long duration = System.currentTimeMillis() - startTime;
+            log.debug("Subject lookup complete: found {} {}s that can {} {}:{} ({}ms)",
+                    subjectIds.size(), subjectType, permission, resourceType, resourceId, duration);
+
+            return subjectIds;
+
+        } catch (Exception e) {
+            long duration = System.currentTimeMillis() - startTime;
+            log.error("Subject lookup failed: {}s that can {} {}:{} - {} ({}ms)",
+                    subjectType, permission, resourceType, resourceId, e.getMessage(), duration, e);
             return List.of();
         }
     }

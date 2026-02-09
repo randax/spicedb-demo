@@ -44,4 +44,15 @@ public interface AuthorizationService {
      * @return a list of resource IDs the user has the permission on
      */
     List<String> listAuthorized(String userId, String permission, String resourceType);
+
+    /**
+     * List all subject IDs of a given type that have a specific permission on a resource.
+     *
+     * @param subjectType  the type of the subjects to look up (e.g., "user")
+     * @param permission   the permission to check (e.g., "effective_member")
+     * @param resourceType the type of the resource (e.g., "team")
+     * @param resourceId   the ID of the resource
+     * @return a list of subject IDs that have the permission on the resource
+     */
+    List<String> lookupSubjects(String subjectType, String permission, String resourceType, String resourceId);
 }

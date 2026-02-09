@@ -1,5 +1,7 @@
 package com.gitty.api.exception;
 
+import com.gitty.api.spicedb.context.AuthorizationContext;
+import com.gitty.api.spicedb.model.AuthorizationDecision;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -12,6 +14,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @RestControllerAdvice
@@ -56,6 +59,44 @@ public class AuthenticationExceptionHandler {
                 "error", "rate_limit_exceeded",
                 "message", ex.getMessage(),
                 "hint", "PAT creation is limited to 10 tokens per hour per user. Wait and try again later.",
+                "timestamp", Instant.now().toString()));
+    }
+
+    @ExceptionHandler(ForbiddenException.class)
+    public ResponseEntity<Map<String, Object>> handleForbidden(ForbiddenException ex) {
+        log.warn("Permission denied: {}", ex.getMessage());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", "forbidden");
+        body.put("message", ex.getMessage());
+        body.put("hint", ex.getEducationalHint());
+
+        AuthorizationDecision lastCheck = AuthorizationContext.getLastCheck();
+        if (lastCheck != null) {
+            body.put("spicedb_check", lastCheck.getCheckDescription());
+            body.put("spicedb_result", lastCheck.isAllowed() ? "allowed" : "denied");
+            body.put("spicedb_reason", lastCheck.getReason());
+        }
+
+        body.put("timestamp", Instant.now().toString());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN).body(body);
+    }
+
+    @ExceptionHandler(NotFoundException.class)
+    public ResponseEntity<Map<String, Object>> handleNotFound(NotFoundException ex) {
+        log.warn("Resource not found: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of(
+                "error", "not_found",
+                "message", ex.getMessage(),
+                "timestamp", Instant.now().toString()));
+    }
+
+    @ExceptionHandler(ConflictException.class)
+    public ResponseEntity<Map<String, Object>> handleConflict(ConflictException ex) {
+        log.warn("Conflict: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of(
+                "error", "conflict",
+                "message", ex.getMessage(),
+                "conflicting_field", ex.getConflictingField(),
                 "timestamp", Instant.now().toString()));
     }
 
