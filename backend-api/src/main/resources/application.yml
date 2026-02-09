@@ -20,6 +20,26 @@ spring:
       hibernate:
         format_sql: true
         dialect: org.hibernate.dialect.PostgreSQLDialect
+  security:
+    oauth2:
+      client:
+        registration:
+          zitadel:
+            client-id: ${ZITADEL_CLIENT_ID:}
+            client-secret: ${ZITADEL_CLIENT_SECRET:}
+            scope: openid,profile,email
+            authorization-grant-type: authorization_code
+            redirect-uri: ${ZITADEL_REDIRECT_URI:http://localhost:8080/login/oauth2/code/zitadel}
+        provider:
+          zitadel:
+            issuer-uri: ${ZITADEL_ISSUER:http://localhost:8082}
+            user-name-attribute: preferred_username
+      resourceserver:
+        jwt:
+          issuer-uri: ${ZITADEL_ISSUER:http://localhost:8082}
+          jwk-set-uri: ${ZITADEL_JWK_SET_URI:${ZITADEL_ISSUER:http://localhost:8082}/oauth/v2/keys}
+  session:
+    timeout: 30m
 
 management:
   endpoints:
@@ -35,11 +55,17 @@ spicedb:
   preshared-key: ${SPICEDB_PRESHARED_KEY:dev_spicedb_key}
   schema-file: classpath:schema.zed
 
+gitty:
+  cors:
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+
 logging:
   level:
     root: INFO
     com.gitty.api: DEBUG
     com.gitty.api.spicedb: DEBUG
+    com.gitty.api.security: DEBUG
     io.grpc: INFO
+    org.springframework.security: INFO
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{correlationId}] %-5level %logger{36} - %msg%n"

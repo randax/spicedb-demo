@@ -16,4 +16,6 @@ public interface PersonalAccessTokenRepository extends JpaRepository<PersonalAcc
     List<PersonalAccessToken> findByUserId(UUID userId);
 
     List<PersonalAccessToken> findByUserIdAndRevokedAtIsNull(UUID userId);
+
+    Optional<PersonalAccessToken> findByTokenIdPrefixAndRevokedAtIsNull(String tokenIdPrefix);
 }

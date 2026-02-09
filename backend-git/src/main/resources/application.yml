@@ -44,6 +44,8 @@ logging:
     root: INFO
     com.gitty.git: DEBUG
     com.gitty.git.spicedb: DEBUG
+    com.gitty.git.security: DEBUG
     io.grpc: INFO
+    org.springframework.security: INFO
   pattern:
     console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{correlationId}] %-5level %logger{36} - %msg%n"

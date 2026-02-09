@@ -102,6 +102,10 @@ services:
       SPICEDB_ENDPOINT: spicedb:50051
       SPICEDB_PRESHARED_KEY: dev_spicedb_key
       ZITADEL_ISSUER: http://zitadel:8080
+      ZITADEL_CLIENT_ID: ${ZITADEL_CLIENT_ID:-}
+      ZITADEL_CLIENT_SECRET: ${ZITADEL_CLIENT_SECRET:-}
+      ZITADEL_REDIRECT_URI: http://localhost:8080/login/oauth2/code/zitadel
+      CORS_ALLOWED_ORIGINS: http://localhost:3000
     ports:
       - "8080:8080"
     depends_on:
