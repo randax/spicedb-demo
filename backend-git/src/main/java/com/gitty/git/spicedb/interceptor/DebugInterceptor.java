@@ -37,6 +37,7 @@ public class DebugInterceptor implements HandlerInterceptor {
             return;
         }
 
+        response.setHeader("X-SpiceDB-Check", lastCheck.getCheckDescription());
         response.setHeader("X-SpiceDB-Result", lastCheck.isAllowed() ? "allowed" : "denied");
         response.setHeader("X-SpiceDB-Reason", lastCheck.getReason());
         response.setHeader("X-SpiceDB-Duration-Ms", String.valueOf(lastCheck.getDurationMs()));

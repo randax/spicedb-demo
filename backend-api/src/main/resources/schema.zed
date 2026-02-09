@@ -20,7 +20,7 @@ definition team {
 
     permission effective_member = member + child->effective_member
 
-    permission view = effective_member + organization->admin + organization->owner
+    permission view = effective_member + organization->view
     permission manage = organization->admin + organization->owner
     permission add_member = organization->admin + organization->owner
 }
@@ -32,11 +32,11 @@ definition repository {
     relation read: user | team#effective_member
     relation public_reader: user:*
 
-    permission delete = admin + organization->owner
-    permission push = write + admin + organization->owner
-    permission pull = read + write + admin + public_reader + organization->member
+    permission delete = admin
+    permission push = write + admin
+    permission pull = view
     permission manage_access = admin + organization->owner
-    permission view = pull
+    permission view = public_reader + read + write + admin
 }
 
 definition pull_request {
@@ -46,8 +46,8 @@ definition pull_request {
 
     permission view = repository->pull
     permission approve = repository->write - author
-    permission merge = repository->push
-    permission close = author + repository->admin
+    permission merge = repository->write
+    permission close = repository->write + author
 }
 
 definition branch {
@@ -57,6 +57,6 @@ definition branch {
 
     permission push_unrestricted = repository->push
     permission push_restricted = allowed_pusher + repository->admin
-    permission delete_unrestricted = repository->push
+    permission delete_unrestricted = repository->delete
     permission delete_restricted = allowed_deleter + repository->admin
 }

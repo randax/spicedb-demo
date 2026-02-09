@@ -67,6 +67,10 @@ public class AuthorizationServiceImpl implements AuthorizationService {
                     .allowed(allowed)
                     .reason(reason)
                     .durationMs(duration)
+                    .subjectId(userId)
+                    .permission(permission)
+                    .resourceType(resourceType)
+                    .resourceId(resourceId)
                     .build();
 
             log.debug("Permission check result: user:{} {} {} {}:{} -> {} ({}ms)",
@@ -84,6 +88,10 @@ public class AuthorizationServiceImpl implements AuthorizationService {
                     .allowed(false)
                     .reason("Permission check failed: " + e.getMessage())
                     .durationMs(duration)
+                    .subjectId(userId)
+                    .permission(permission)
+                    .resourceType(resourceType)
+                    .resourceId(resourceId)
                     .build();
 
             AuthorizationContext.setLastCheck(decision);
