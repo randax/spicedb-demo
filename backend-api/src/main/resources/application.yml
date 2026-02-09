@@ -30,9 +30,16 @@ management:
     health:
       show-details: always
 
+spicedb:
+  endpoint: ${SPICEDB_ENDPOINT:localhost:50051}
+  preshared-key: ${SPICEDB_PRESHARED_KEY:dev_spicedb_key}
+  schema-file: classpath:schema.zed
+
 logging:
   level:
     root: INFO
     com.gitty.api: DEBUG
+    com.gitty.api.spicedb: DEBUG
+    io.grpc: INFO
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{correlationId}] %-5level %logger{36} - %msg%n"
