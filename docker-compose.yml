@@ -1,0 +1,166 @@
+services:
+  postgresql:
+    image: postgres:16
+    container_name: gitty-postgres
+    environment:
+      POSTGRES_DB: gitty
+      POSTGRES_USER: gitty
+      POSTGRES_PASSWORD: gitty_dev_password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U gitty"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+    networks:
+      - gitty-network
+
+  spicedb:
+    image: authzed/spicedb:latest
+    container_name: gitty-spicedb
+    command:
+      - serve
+      - --grpc-preshared-key
+      - "dev_spicedb_key"
+      - --datastore-engine
+      - postgres
+      - --datastore-conn-uri
+      - "postgresql://gitty:gitty_dev_password@postgresql:5432/gitty?sslmode=disable"
+    ports:
+      - "50051:50051"
+      - "8443:8443"
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "grpc_health_probe", "-addr=:50051"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - gitty-network
+
+  zitadel:
+    image: ghcr.io/zitadel/zitadel:latest
+    container_name: gitty-zitadel
+    command: start-from-init --masterkeyFromEnv --tlsMode disabled
+    environment:
+      ZITADEL_DATABASE_POSTGRES_HOST: postgresql
+      ZITADEL_DATABASE_POSTGRES_PORT: 5432
+      ZITADEL_DATABASE_POSTGRES_DATABASE: gitty
+      ZITADEL_DATABASE_POSTGRES_USER_USERNAME: gitty
+      ZITADEL_DATABASE_POSTGRES_USER_PASSWORD: gitty_dev_password
+      ZITADEL_DATABASE_POSTGRES_USER_SSL_MODE: disable
+      ZITADEL_MASTERKEY: MasterkeyNeedsToHave32Characters
+      ZITADEL_EXTERNALSECURE: "false"
+      ZITADEL_EXTERNALPORT: 8082
+    ports:
+      - "8082:8080"
+    depends_on:
+      postgresql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-verbose --tries=1 --spider http://localhost:8080/debug/healthz || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    networks:
+      - gitty-network
+
+  gitty-api:
+    build:
+      context: ./backend-api
+      target: development
+    container_name: gitty-api
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgresql:5432/gitty
+      SPRING_DATASOURCE_USERNAME: gitty
+      SPRING_DATASOURCE_PASSWORD: gitty_dev_password
+      SPICEDB_ENDPOINT: spicedb:50051
+      SPICEDB_PRESHARED_KEY: dev_spicedb_key
+      ZITADEL_ISSUER: http://zitadel:8080
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      spicedb:
+        condition: service_started
+      zitadel:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8080/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    volumes:
+      - ./backend-api/src:/app/src
+      - ./backend-api/target:/app/target
+    networks:
+      - gitty-network
+
+  gitty-git:
+    build:
+      context: ./backend-git
+      target: development
+    container_name: gitty-git
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgresql:5432/gitty
+      SPRING_DATASOURCE_USERNAME: gitty
+      SPRING_DATASOURCE_PASSWORD: gitty_dev_password
+      SPICEDB_ENDPOINT: spicedb:50051
+      SPICEDB_PRESHARED_KEY: dev_spicedb_key
+      GIT_REPO_PATH: /var/gitty/repos
+    ports:
+      - "8081:8081"
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      spicedb:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8081/actuator/health || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 60s
+    volumes:
+      - git_repos:/var/gitty/repos
+      - ./backend-git/src:/app/src
+      - ./backend-git/target:/app/target
+    networks:
+      - gitty-network
+
+  gitty-frontend:
+    build:
+      context: ./frontend
+      target: development
+    container_name: gitty-frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8080
+      NEXT_PUBLIC_GIT_URL: http://localhost:8081
+      NEXT_PUBLIC_ZITADEL_URL: http://localhost:8082
+    ports:
+      - "3000:3000"
+    depends_on:
+      gitty-api:
+        condition: service_started
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+      - /app/.next
+    networks:
+      - gitty-network
+
+networks:
+  gitty-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  git_repos:

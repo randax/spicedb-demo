@@ -1,0 +1,29 @@
+# Java
+target/
+*.class
+*.jar
+*.war
+.mvn/
+mvnw
+mvnw.cmd
+
+# Node.js
+node_modules/
+.next/
+out/
+*.log
+.env*.local
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+
+# Docker
+.docker/
+
+# Logs
+logs/
