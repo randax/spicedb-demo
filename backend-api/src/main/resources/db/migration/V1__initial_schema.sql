@@ -2,6 +2,8 @@
 -- V1: Initial Schema for Gitty Application
 -- =============================================
 
+CREATE EXTENSION IF NOT EXISTS "pgcrypto";
+
 -- Users table
 CREATE TABLE users (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),

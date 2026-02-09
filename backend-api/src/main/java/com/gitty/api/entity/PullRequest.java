@@ -50,7 +50,8 @@ public class PullRequest {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private PullRequestStatus status;
+    @Builder.Default
+    private PullRequestStatus status = PullRequestStatus.open;
 
     @Column(name = "merged_at")
     private Instant mergedAt;

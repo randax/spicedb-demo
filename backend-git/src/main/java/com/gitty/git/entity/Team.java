@@ -41,7 +41,8 @@ public class Team {
 
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
-    private TeamPrivacy privacy;
+    @Builder.Default
+    private TeamPrivacy privacy = TeamPrivacy.visible;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
