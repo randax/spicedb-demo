@@ -40,6 +40,16 @@ Wait for all services to be healthy, then access:
 | Zitadel         | http://localhost:8082                 |
 | SpiceDB (gRPC)  | localhost:50051                       |
 
+### First-Time Startup
+
+On first run, `docker-compose up` will:
+1. Start PostgreSQL and wait for it to be healthy
+2. Run SpiceDB migrations via the `spicedb-migrate` service (one-off)
+3. Start SpiceDB server after migrations complete
+4. Start backend services and frontend
+
+The migration service runs once and exits. Subsequent `docker-compose up` commands will show it as "exited" - this is expected behavior.
+
 ## Project Structure
 
 ```
@@ -88,7 +98,8 @@ docker-compose down -v
 | Service      | Port  | Purpose                    | Health Check                              |
 |--------------|-------|----------------------------|-------------------------------------------|
 | postgresql   | 5432  | Shared database            | `pg_isready -U gitty`                     |
-| spicedb      | 50051 | Authorization engine       | gRPC health probe                         |
+| spicedb-migrate | N/A | Database migrations (one-off) | Exits on completion                    |
+| spicedb      | 50051 | Authorization engine       | N/A (migration ensures readiness)         |
 | zitadel      | 8082  | Identity management        | http://localhost:8082/debug/healthz        |
 | gitty-api    | 8080  | REST API                   | http://localhost:8080/actuator/health      |
 | gitty-git    | 8081  | Git protocol server        | http://localhost:8081/actuator/health      |
@@ -112,3 +123,5 @@ Note: Dependency changes (pom.xml, package.json) require a rebuild with `docker-
 **Database connection issues**: Ensure PostgreSQL is healthy with `docker-compose exec postgresql pg_isready -U gitty`.
 
 **SpiceDB connection issues**: Verify SpiceDB is running with `docker-compose logs spicedb`.
+
+**SpiceDB migration issues**: If migrations fail, check logs with `docker-compose logs spicedb-migrate`. To retry, run `docker-compose up spicedb-migrate` or restart the full stack with `docker-compose down && docker-compose up`.
