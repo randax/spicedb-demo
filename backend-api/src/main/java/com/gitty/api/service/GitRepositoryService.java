@@ -1,15 +1,24 @@
 package com.gitty.api.service;
 
 import com.gitty.api.dto.repository.*;
+import com.gitty.api.entity.User;
 import com.gitty.api.exception.NotFoundException;
 import org.eclipse.jgit.api.Git;
+import org.eclipse.jgit.api.MergeCommand;
+import org.eclipse.jgit.api.MergeResult;
 import org.eclipse.jgit.api.errors.GitAPIException;
+import org.eclipse.jgit.diff.DiffEntry;
+import org.eclipse.jgit.diff.DiffFormatter;
 import org.eclipse.jgit.lib.*;
+import org.eclipse.jgit.merge.MergeStrategy;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.eclipse.jgit.revwalk.RevTree;
 import org.eclipse.jgit.revwalk.RevWalk;
 import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
+import org.eclipse.jgit.treewalk.AbstractTreeIterator;
+import org.eclipse.jgit.treewalk.CanonicalTreeParser;
 import org.eclipse.jgit.treewalk.TreeWalk;
+import org.eclipse.jgit.util.io.DisabledOutputStream;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -358,6 +367,172 @@ public class GitRepositoryService {
         } catch (IOException e) {
             log.error("Failed to delete branch: org={}, repo={}, branch={}", orgName, repoName, branchName, e);
             throw new RuntimeException("Failed to delete branch", e);
+        }
+    }
+
+    /**
+     * Get list of changed files between two branches.
+     */
+    public List<String> getChangedFiles(String orgName, String repoName, String baseBranch, String headBranch) {
+        log.debug("Getting changed files: org={}, repo={}, base={}, head={}", orgName, repoName, baseBranch, headBranch);
+
+        try (Repository repo = openRepository(orgName, repoName)) {
+            ObjectId baseId = resolveRef(repo, baseBranch);
+            ObjectId headId = resolveRef(repo, headBranch);
+
+            if (baseId == null) {
+                throw new NotFoundException("Branch not found: " + baseBranch, "branch", baseBranch);
+            }
+            if (headId == null) {
+                throw new NotFoundException("Branch not found: " + headBranch, "branch", headBranch);
+            }
+
+            try (RevWalk revWalk = new RevWalk(repo)) {
+                RevCommit baseCommit = revWalk.parseCommit(baseId);
+                RevCommit headCommit = revWalk.parseCommit(headId);
+
+                AbstractTreeIterator baseTree = prepareTreeParser(repo, baseCommit);
+                AbstractTreeIterator headTree = prepareTreeParser(repo, headCommit);
+
+                try (DiffFormatter diffFormatter = new DiffFormatter(DisabledOutputStream.INSTANCE)) {
+                    diffFormatter.setRepository(repo);
+                    List<DiffEntry> diffs = diffFormatter.scan(baseTree, headTree);
+
+                    List<String> changedFiles = new ArrayList<>();
+                    for (DiffEntry diff : diffs) {
+                        switch (diff.getChangeType()) {
+                            case ADD, MODIFY, COPY:
+                                changedFiles.add(diff.getNewPath());
+                                break;
+                            case DELETE:
+                                changedFiles.add(diff.getOldPath());
+                                break;
+                            case RENAME:
+                                changedFiles.add(diff.getOldPath());
+                                changedFiles.add(diff.getNewPath());
+                                break;
+                        }
+                    }
+                    return changedFiles;
+                }
+            }
+        } catch (NotFoundException e) {
+            throw e;
+        } catch (IOException e) {
+            log.error("Failed to get changed files: org={}, repo={}, base={}, head={}", orgName, repoName, baseBranch, headBranch, e);
+            throw new RuntimeException("Failed to get changed files", e);
+        }
+    }
+
+    /**
+     * Merge head branch into base branch.
+     *
+     * @return the merge commit SHA
+     */
+    public String mergeBranches(String orgName, String repoName, String baseBranch, String headBranch,
+                                String mergeStrategy, User user) {
+        log.info("Merging branches: org={}, repo={}, base={}, head={}, strategy={}",
+                orgName, repoName, baseBranch, headBranch, mergeStrategy);
+
+        try (Repository repo = openRepository(orgName, repoName)) {
+            ObjectId baseId = resolveRef(repo, baseBranch);
+            ObjectId headId = resolveRef(repo, headBranch);
+
+            if (baseId == null) {
+                throw new NotFoundException("Branch not found: " + baseBranch, "branch", baseBranch);
+            }
+            if (headId == null) {
+                throw new NotFoundException("Branch not found: " + headBranch, "branch", headBranch);
+            }
+
+            try (RevWalk revWalk = new RevWalk(repo)) {
+                RevCommit baseCommit = revWalk.parseCommit(baseId);
+                RevCommit headCommit = revWalk.parseCommit(headId);
+
+                // Perform merge using JGit's low-level merge
+                PersonIdent committer = new PersonIdent(
+                        user.getDisplayName() != null ? user.getDisplayName() : user.getUsername(),
+                        user.getEmail());
+
+                ObjectInserter inserter = repo.newObjectInserter();
+
+                // Use recursive merge strategy
+                org.eclipse.jgit.merge.Merger merger = MergeStrategy.RECURSIVE.newMerger(repo, true);
+                boolean canMerge = merger.merge(baseCommit, headCommit);
+
+                if (!canMerge) {
+                    throw new RuntimeException("Merge conflict between " + baseBranch + " and " + headBranch
+                            + ". Please resolve conflicts before merging.");
+                }
+
+                ObjectId mergedTreeId = merger.getResultTreeId();
+
+                // Create merge commit
+                CommitBuilder commitBuilder = new CommitBuilder();
+                commitBuilder.setTreeId(mergedTreeId);
+                commitBuilder.setParentIds(baseCommit, headCommit);
+                commitBuilder.setAuthor(committer);
+                commitBuilder.setCommitter(committer);
+                commitBuilder.setMessage("Merge branch '" + headBranch + "' into " + baseBranch);
+
+                ObjectId mergeCommitId = inserter.insert(commitBuilder);
+                inserter.flush();
+
+                // Update base branch ref to point to merge commit
+                RefUpdate refUpdate = repo.updateRef("refs/heads/" + baseBranch);
+                refUpdate.setNewObjectId(mergeCommitId);
+                refUpdate.setExpectedOldObjectId(baseId);
+                RefUpdate.Result result = refUpdate.update();
+
+                if (result != RefUpdate.Result.FAST_FORWARD && result != RefUpdate.Result.NEW
+                        && result != RefUpdate.Result.NO_CHANGE) {
+                    log.warn("Ref update result for merge: {}", result);
+                }
+
+                log.info("Merge completed: commitSha={}", mergeCommitId.getName());
+                return mergeCommitId.getName();
+            }
+        } catch (NotFoundException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            throw e;
+        } catch (IOException e) {
+            log.error("Failed to merge branches: org={}, repo={}, base={}, head={}", orgName, repoName, baseBranch, headBranch, e);
+            throw new RuntimeException("Failed to merge branches", e);
+        }
+    }
+
+    /**
+     * Read a file's content at a specific ref.
+     */
+    public String readFile(String orgName, String repoName, String ref, String filePath) {
+        var content = getFileContent(orgName, repoName, ref, filePath);
+        return content.content();
+    }
+
+    /**
+     * Check if a branch exists in the repository.
+     */
+    public boolean branchExists(String orgName, String repoName, String branchName) {
+        try (Repository repo = openRepository(orgName, repoName)) {
+            ObjectId objectId = resolveRef(repo, branchName);
+            return objectId != null;
+        } catch (NotFoundException e) {
+            return false;
+        } catch (IOException e) {
+            log.error("Failed to check branch existence: org={}, repo={}, branch={}", orgName, repoName, branchName, e);
+            return false;
+        }
+    }
+
+    private AbstractTreeIterator prepareTreeParser(Repository repo, RevCommit commit) throws IOException {
+        try (RevWalk walk = new RevWalk(repo)) {
+            RevTree tree = walk.parseTree(commit.getTree().getId());
+            CanonicalTreeParser treeParser = new CanonicalTreeParser();
+            try (ObjectReader reader = repo.newObjectReader()) {
+                treeParser.reset(reader, tree.getId());
+            }
+            return treeParser;
         }
     }
 

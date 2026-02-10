@@ -100,6 +100,21 @@ public class AuthenticationExceptionHandler {
                 "timestamp", Instant.now().toString()));
     }
 
+    @ExceptionHandler(BranchProtectionException.class)
+    public ResponseEntity<Map<String, Object>> handleBranchProtection(BranchProtectionException ex) {
+        log.warn("Branch protection rule violation: {}", ex.getMessage());
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", "branch_protection_violation");
+        body.put("message", ex.getMessage());
+        body.put("rule", ex.getRule());
+        body.put("requirement", ex.getRequirement());
+        body.put("current_state", ex.getCurrentState());
+        body.put("hint", "Satisfy the branch protection requirements before merging. "
+                + "Check the 'requirement' and 'current_state' fields for details.");
+        body.put("timestamp", Instant.now().toString());
+        return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(body);
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Map<String, Object>> handleResponseStatus(ResponseStatusException ex) {
         return ResponseEntity.status(ex.getStatusCode()).body(Map.of(

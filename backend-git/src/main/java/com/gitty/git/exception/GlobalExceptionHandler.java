@@ -33,4 +33,21 @@ public class GlobalExceptionHandler {
                 .body("Invalid credentials: " + ex.getMessage() + "\n" +
                       "Ensure you are using a valid, non-revoked Personal Access Token.\n");
     }
+
+    @ExceptionHandler(GitPermissionException.class)
+    public ResponseEntity<String> handleGitPermissionException(GitPermissionException ex) {
+        log.warn("Git permission denied: user={}, permission={}, resource={}:{}",
+                ex.getUserId(), ex.getPermission(), ex.getResourceType(), ex.getResourceId());
+        return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                .contentType(MediaType.TEXT_PLAIN)
+                .body(ex.getGitClientMessage());
+    }
+
+    @ExceptionHandler(GitOperationException.class)
+    public ResponseEntity<String> handleGitOperationException(GitOperationException ex) {
+        log.error("Git operation failed: {}", ex.getMessage(), ex);
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                .contentType(MediaType.TEXT_PLAIN)
+                .body(ex.getGitClientMessage());
+    }
 }
