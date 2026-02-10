@@ -127,6 +127,36 @@ services:
     networks:
       - gitty-network
 
+  seed-spicedb:
+    image: fullstorydev/grpcurl:latest
+    container_name: gitty-seed-spicedb
+    entrypoint: ["/bin/sh", "/scripts/seed-spicedb-relationships.sh"]
+    environment:
+      SPICEDB_ENDPOINT: spicedb:50051
+      SPICEDB_PRESHARED_KEY: dev_spicedb_key
+    depends_on:
+      gitty-api:
+        condition: service_healthy
+    volumes:
+      - ./scripts:/scripts:ro
+    networks:
+      - gitty-network
+
+  init-git-repos:
+    image: alpine/git:latest
+    container_name: gitty-init-git-repos
+    entrypoint: ["/bin/sh", "/scripts/init-git-repositories.sh"]
+    environment:
+      GIT_REPO_PATH: /var/gitty/repos
+    depends_on:
+      gitty-api:
+        condition: service_healthy
+    volumes:
+      - ./scripts:/scripts:ro
+      - git_repos:/var/gitty/repos
+    networks:
+      - gitty-network
+
   gitty-git:
     build:
       context: ./backend-git
@@ -146,6 +176,8 @@ services:
         condition: service_healthy
       spicedb:
         condition: service_healthy
+      init-git-repos:
+        condition: service_completed_successfully
     healthcheck:
       test: ["CMD-SHELL", "curl -f http://localhost:8081/actuator/health || exit 1"]
       interval: 30s
@@ -168,11 +200,18 @@ services:
       NEXT_PUBLIC_API_URL: http://localhost:8080
       NEXT_PUBLIC_GIT_URL: http://localhost:8081
       NEXT_PUBLIC_ZITADEL_URL: http://localhost:8082
+      NEXT_PUBLIC_WS_URL: http://localhost:8080/ws
+      NEXTAUTH_URL: http://localhost:3000
+      NEXTAUTH_SECRET: docker-dev-secret-change-in-production
+      ZITADEL_ISSUER: http://zitadel:8080
+      ZITADEL_CLIENT_ID: ${ZITADEL_CLIENT_ID:-}
+      ZITADEL_CLIENT_SECRET: ${ZITADEL_CLIENT_SECRET:-}
+      GITTY_API_URL: http://gitty-api:8080
     ports:
       - "3000:3000"
     depends_on:
       gitty-api:
-        condition: service_started
+        condition: service_healthy
     volumes:
       - ./frontend:/app
       - /app/node_modules

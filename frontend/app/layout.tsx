@@ -1,4 +1,9 @@
 import type { Metadata } from "next";
+import { SessionProvider } from "next-auth/react";
+import { DebugProvider } from "@/lib/debug-context";
+import { TourProvider } from "@/components/TourProvider";
+import { InteractiveTour } from "@/components/InteractiveTour";
+import ToastContainer from "@/components/ui/Toast";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -13,7 +18,17 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <SessionProvider>
+          <DebugProvider>
+            <TourProvider>
+              {children}
+              <InteractiveTour />
+              <ToastContainer />
+            </TourProvider>
+          </DebugProvider>
+        </SessionProvider>
+      </body>
     </html>
   );
 }

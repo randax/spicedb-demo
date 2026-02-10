@@ -1,0 +1,112 @@
+"use client";
+
+import { useState } from "react";
+import { clientApi } from "@/lib/api-client";
+import type { TeamMemberResponse, UserResponse } from "@/types/api";
+import Modal from "@/components/ui/Modal";
+import Button from "@/components/ui/Button";
+import Input from "@/components/ui/Input";
+import FormField from "@/components/ui/FormField";
+import toast from "react-hot-toast";
+
+interface AddMemberModalProps {
+  open: boolean;
+  onClose: () => void;
+  teamId: string;
+  onAdded: (members: TeamMemberResponse[]) => void;
+}
+
+export default function AddMemberModal({ open, onClose, teamId, onAdded }: AddMemberModalProps) {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<UserResponse[]>([]);
+  const [selectedUsers, setSelectedUsers] = useState<UserResponse[]>([]);
+  const [loading, setLoading] = useState(false);
+
+  const handleSearch = async (query: string) => {
+    setSearchQuery(query);
+    if (query.length < 2) {
+      setSearchResults([]);
+      return;
+    }
+
+    try {
+      const res = await clientApi.get<{ users: UserResponse[] }>(`/users?q=${encodeURIComponent(query)}`);
+      setSearchResults(res.data.users.filter((u) => !selectedUsers.find((s) => s.id === u.id)));
+    } catch {
+      // Ignore
+    }
+  };
+
+  const handleSubmit = async () => {
+    if (selectedUsers.length === 0) return;
+
+    setLoading(true);
+    try {
+      const res = await clientApi.post<TeamMemberResponse[]>(
+        `/teams/${teamId}/members`,
+        { userIds: selectedUsers.map((u) => u.id) }
+      );
+      onAdded(res.data);
+      toast.success(`Added ${selectedUsers.length} member(s)`);
+      setSelectedUsers([]);
+      setSearchQuery("");
+    } catch {
+      toast.error("Failed to add members");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Modal open={open} onClose={onClose} title="Add Team Members" size="md">
+      <div className="space-y-4">
+        <FormField label="Search users">
+          <Input
+            placeholder="Search by username or email..."
+            value={searchQuery}
+            onChange={(e) => handleSearch(e.target.value)}
+          />
+          {searchResults.length > 0 && (
+            <div className="mt-1 card max-h-40 overflow-y-auto divide-y divide-[var(--color-border)]">
+              {searchResults.map((user) => (
+                <button
+                  key={user.id}
+                  onClick={() => {
+                    setSelectedUsers((prev) => [...prev, user]);
+                    setSearchResults((prev) => prev.filter((u) => u.id !== user.id));
+                    setSearchQuery("");
+                  }}
+                  className="flex items-center gap-2 w-full px-3 py-2 text-sm hover:bg-[var(--color-surface)]"
+                >
+                  <span className="font-medium">{user.username}</span>
+                  <span className="text-[var(--color-text-muted)]">{user.email}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </FormField>
+
+        {selectedUsers.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {selectedUsers.map((user) => (
+              <span
+                key={user.id}
+                className="inline-flex items-center gap-1 bg-primary-50 text-primary-700 px-2 py-1 rounded text-xs"
+              >
+                {user.username}
+                <button onClick={() => setSelectedUsers((prev) => prev.filter((u) => u.id !== user.id))}>&times;</button>
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="flex justify-end gap-2 pt-2">
+          <Button variant="secondary" onClick={onClose}>Cancel</Button>
+          <Button variant="primary" onClick={handleSubmit} loading={loading} disabled={selectedUsers.length === 0}>
+            Add {selectedUsers.length > 0 ? `(${selectedUsers.length})` : ""}
+          </Button>
+        </div>
+      </div>
+    </Modal>
+  );
+}
