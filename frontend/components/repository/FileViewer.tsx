@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import dynamic from "next/dynamic";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { FileContentResponse } from "@/types/api";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
 
@@ -47,6 +47,7 @@ function getLanguage(path: string): string {
 }
 
 export default function FileViewer({ repositoryId, filePath, ref_ }: FileViewerProps) {
+  const api = useApiClient();
   const [content, setContent] = useState<FileContentResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,12 +55,12 @@ export default function FileViewer({ repositoryId, filePath, ref_ }: FileViewerP
   useEffect(() => {
     setLoading(true);
     setError(null);
-    clientApi
+    api
       .get<FileContentResponse>(`/repositories/${repositoryId}/files/${filePath}?ref=${ref_}`)
       .then((res) => setContent(res.data))
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
-  }, [repositoryId, filePath, ref_]);
+  }, [repositoryId, filePath, ref_, api]);
 
   if (loading) {
     return (

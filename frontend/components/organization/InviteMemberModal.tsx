@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { inviteMemberSchema, type InviteMemberFormData } from "@/lib/validators";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { OrganizationMemberResponse, OrganizationRole, UserResponse } from "@/types/api";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
@@ -29,6 +29,7 @@ interface InviteMemberModalProps {
 }
 
 export default function InviteMemberModal({ open, onClose, organizationId, onInvited }: InviteMemberModalProps) {
+  const api = useApiClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<UserResponse[]>([]);
   const [selectedUsers, setSelectedUsers] = useState<UserResponse[]>([]);
@@ -45,7 +46,7 @@ export default function InviteMemberModal({ open, onClose, organizationId, onInv
 
     setSearching(true);
     try {
-      const res = await clientApi.get<{ users: UserResponse[] }>(`/users?q=${encodeURIComponent(query)}`);
+      const res = await api.get<{ users: UserResponse[] }>(`/users?q=${encodeURIComponent(query)}`);
       setSearchResults(res.data.users.filter((u) => !selectedUsers.find((s) => s.id === u.id)));
     } catch {
       // Ignore search errors
@@ -59,7 +60,7 @@ export default function InviteMemberModal({ open, onClose, organizationId, onInv
 
     setLoading(true);
     try {
-      const res = await clientApi.post<OrganizationMemberResponse[]>(
+      const res = await api.post<OrganizationMemberResponse[]>(
         `/organizations/${organizationId}/members`,
         { userIds: selectedUsers.map((u) => u.id), role }
       );

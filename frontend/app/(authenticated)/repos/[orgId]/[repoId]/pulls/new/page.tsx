@@ -5,7 +5,7 @@ import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createPullRequestSchema, type CreatePullRequestFormData } from "@/lib/validators";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { PullRequestResponse, BranchResponse } from "@/types/api";
 import Container from "@/components/ui/Container";
 import PageHeader from "@/components/ui/PageHeader";
@@ -21,18 +21,19 @@ import toast from "react-hot-toast";
 export default function NewPullRequestPage() {
   const params = useParams();
   const router = useRouter();
+  const api = useApiClient();
   const repoId = params.repoId as string;
   const orgId = params.orgId as string;
   const [branches, setBranches] = useState<BranchResponse[]>([]);
   const [loadingBranches, setLoadingBranches] = useState(true);
 
   useEffect(() => {
-    clientApi
+    api
       .get<BranchResponse[]>(`/repositories/${repoId}/branches`)
       .then((res) => setBranches(res.data))
       .catch(() => {})
       .finally(() => setLoadingBranches(false));
-  }, [repoId]);
+  }, [repoId, api]);
 
   const {
     register,
@@ -47,7 +48,7 @@ export default function NewPullRequestPage() {
 
   const onSubmit = async (data: CreatePullRequestFormData) => {
     try {
-      const res = await clientApi.post<PullRequestResponse>(`/repositories/${repoId}/pulls`, data);
+      const res = await api.post<PullRequestResponse>(`/repositories/${repoId}/pulls`, data);
       toast.success("Pull request created");
       router.push(`/pulls/${res.data.id}`);
     } catch {

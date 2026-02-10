@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { OrganizationMemberResponse, OrganizationRole } from "@/types/api";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import Avatar from "@/components/ui/Avatar";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -19,6 +19,7 @@ interface MembersTabProps {
 }
 
 export default function MembersTab({ members: initialMembers, organizationId }: MembersTabProps) {
+  const api = useApiClient();
   const [members, setMembers] = useState(initialMembers);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [removingUser, setRemovingUser] = useState<OrganizationMemberResponse | null>(null);
@@ -26,7 +27,7 @@ export default function MembersTab({ members: initialMembers, organizationId }: 
 
   const handleRoleChange = async (userId: string, role: OrganizationRole) => {
     try {
-      await clientApi.patch(`/organizations/${organizationId}/members/${userId}`, { role });
+      await api.patch(`/organizations/${organizationId}/members/${userId}`, { role });
       setMembers((prev) =>
         prev.map((m) => (m.userId === userId ? { ...m, role } : m))
       );
@@ -40,7 +41,7 @@ export default function MembersTab({ members: initialMembers, organizationId }: 
     if (!removingUser) return;
     setLoading(true);
     try {
-      await clientApi.delete(`/organizations/${organizationId}/members/${removingUser.userId}`);
+      await api.delete(`/organizations/${organizationId}/members/${removingUser.userId}`);
       setMembers((prev) => prev.filter((m) => m.userId !== removingUser.userId));
       toast.success("Member removed");
     } catch {

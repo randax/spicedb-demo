@@ -328,6 +328,26 @@ export interface ErrorResponse {
   timestamp?: string;
 }
 
+// Relationship Graph types
+export interface GraphNode {
+  id: string;
+  type: string;
+  label: string;
+  highlighted: boolean;
+}
+
+export interface GraphEdge {
+  source: string;
+  target: string;
+  relation: string;
+  highlighted: boolean;
+}
+
+export interface RelationshipGraphResponse {
+  nodes: GraphNode[];
+  edges: GraphEdge[];
+}
+
 // Pagination
 export interface PaginatedResponse<T> {
   items: T[];

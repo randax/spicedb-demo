@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { PRReviewStatus } from "@/types/api";
 import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
@@ -16,13 +16,14 @@ interface ReviewFormProps {
 
 export default function ReviewForm({ pullRequestId }: ReviewFormProps) {
   const router = useRouter();
+  const api = useApiClient();
   const [comment, setComment] = useState("");
   const [loading, setLoading] = useState(false);
 
   const submitReview = async (status: PRReviewStatus) => {
     setLoading(true);
     try {
-      await clientApi.post(`/pulls/${pullRequestId}/reviews`, {
+      await api.post(`/pulls/${pullRequestId}/reviews`, {
         status,
         comment: comment || undefined,
       });

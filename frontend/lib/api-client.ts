@@ -168,3 +168,14 @@ export const swrFetcher = async <T>(path: string): Promise<T> => {
   const response = await clientApi.get<T>(path);
   return response.data;
 };
+
+// SWR fetcher that also captures debug info
+export function createSwrFetcherWithDebug(addCheck: (info: DebugInfo) => void) {
+  return async <T>(path: string): Promise<T> => {
+    const response = await clientApi.get<T>(path);
+    if (response.debugInfo) {
+      addCheck(response.debugInfo);
+    }
+    return response.data;
+  };
+}

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { TeamMemberResponse } from "@/types/api";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import Avatar from "@/components/ui/Avatar";
 import Button from "@/components/ui/Button";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
@@ -16,6 +16,7 @@ interface MembersTabProps {
 }
 
 export default function MembersTab({ members: initialMembers, teamId }: MembersTabProps) {
+  const api = useApiClient();
   const [members, setMembers] = useState(initialMembers);
   const [addOpen, setAddOpen] = useState(false);
   const [removingUser, setRemovingUser] = useState<TeamMemberResponse | null>(null);
@@ -25,7 +26,7 @@ export default function MembersTab({ members: initialMembers, teamId }: MembersT
     if (!removingUser) return;
     setLoading(true);
     try {
-      await clientApi.delete(`/teams/${teamId}/members/${removingUser.userId}`);
+      await api.delete(`/teams/${teamId}/members/${removingUser.userId}`);
       setMembers((prev) => prev.filter((m) => m.userId !== removingUser.userId));
       toast.success("Member removed");
     } catch {

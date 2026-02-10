@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useMemo } from "react";
 import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import useSWR from "swr";
-import { swrFetcher, clientApi } from "@/lib/api-client";
+import { createSwrFetcherWithDebug } from "@/lib/api-client";
+import { useDebug } from "@/lib/debug-context";
 import type { RepositoryResponse, PullRequestResponse, PullRequestStatus } from "@/types/api";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -17,12 +18,14 @@ interface PullRequestsTabProps {
 }
 
 export default function PullRequestsTab({ repository }: PullRequestsTabProps) {
+  const { addCheck } = useDebug();
+  const fetcher = useMemo(() => createSwrFetcherWithDebug(addCheck), [addCheck]);
   const [statusFilter, setStatusFilter] = useState<PullRequestStatus | "all">("open");
 
   const queryParam = statusFilter === "all" ? "" : `?status=${statusFilter}`;
   const { data: pullRequests, error, isLoading } = useSWR<PullRequestResponse[]>(
     `/repositories/${repository.id}/pulls${queryParam}`,
-    swrFetcher,
+    fetcher,
     { refreshInterval: 10000 }
   );
 

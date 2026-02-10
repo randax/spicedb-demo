@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createOrganizationSchema, type CreateOrganizationFormData } from "@/lib/validators";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { OrganizationResponse } from "@/types/api";
 import Container from "@/components/ui/Container";
 import PageHeader from "@/components/ui/PageHeader";
@@ -17,6 +17,7 @@ import toast from "react-hot-toast";
 
 export default function NewOrganizationPage() {
   const router = useRouter();
+  const api = useApiClient();
 
   const {
     register,
@@ -28,7 +29,7 @@ export default function NewOrganizationPage() {
 
   const onSubmit = async (data: CreateOrganizationFormData) => {
     try {
-      const res = await clientApi.post<OrganizationResponse>("/organizations", data);
+      const res = await api.post<OrganizationResponse>("/organizations", data);
       toast.success("Organization created");
       router.push(`/orgs/${res.data.id}`);
     } catch {

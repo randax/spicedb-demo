@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { TeamResponse } from "@/types/api";
 import Input from "@/components/ui/Input";
 
@@ -12,15 +12,16 @@ interface TeamSelectorProps {
 }
 
 export default function TeamSelector({ organizationId, selectedTeamIds, onChange }: TeamSelectorProps) {
+  const api = useApiClient();
   const [teams, setTeams] = useState<TeamResponse[]>([]);
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    clientApi
+    api
       .get<TeamResponse[]>(`/organizations/${organizationId}/teams`)
       .then((res) => setTeams(res.data))
       .catch(() => {});
-  }, [organizationId]);
+  }, [organizationId, api]);
 
   const filtered = teams.filter((t) =>
     t.name.toLowerCase().includes(search.toLowerCase()) && !selectedTeamIds.includes(t.id)

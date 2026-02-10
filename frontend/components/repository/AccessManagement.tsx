@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { RepositoryAccessResponse } from "@/types/api";
 import Section from "@/components/ui/Section";
 import Card from "@/components/ui/Card";
@@ -16,16 +16,17 @@ interface AccessManagementProps {
 }
 
 export default function AccessManagement({ repositoryId }: AccessManagementProps) {
+  const api = useApiClient();
   const [accesses, setAccesses] = useState<RepositoryAccessResponse[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    clientApi
+    api
       .get<RepositoryAccessResponse[]>(`/repositories/${repositoryId}/access`)
       .then((res) => setAccesses(res.data))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [repositoryId]);
+  }, [repositoryId, api]);
 
   const handleRemoveAccess = async (access: RepositoryAccessResponse) => {
     const endpoint = access.type === "TEAM"
@@ -33,7 +34,7 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
       : `/repositories/${repositoryId}/access/users/${access.id}`;
 
     try {
-      await clientApi.delete(endpoint);
+      await api.delete(endpoint);
       setAccesses((prev) => prev.filter((a) => !(a.id === access.id && a.type === access.type)));
       toast.success("Access removed");
     } catch {

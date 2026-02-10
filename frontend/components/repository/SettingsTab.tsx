@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { updateRepositorySchema, type UpdateRepositoryFormData } from "@/lib/validators";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { RepositoryResponse } from "@/types/api";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -25,6 +25,7 @@ interface SettingsTabProps {
 
 export default function SettingsTab({ repository }: SettingsTabProps) {
   const router = useRouter();
+  const api = useApiClient();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -43,7 +44,7 @@ export default function SettingsTab({ repository }: SettingsTabProps) {
 
   const onSubmit = async (data: UpdateRepositoryFormData) => {
     try {
-      await clientApi.patch(`/repositories/${repository.id}`, data);
+      await api.patch(`/repositories/${repository.id}`, data);
       toast.success("Repository updated");
       router.refresh();
     } catch {
@@ -54,7 +55,7 @@ export default function SettingsTab({ repository }: SettingsTabProps) {
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      await clientApi.delete(`/repositories/${repository.id}`);
+      await api.delete(`/repositories/${repository.id}`);
       toast.success("Repository deleted");
       router.push(`/orgs/${repository.organizationId}`);
     } catch {

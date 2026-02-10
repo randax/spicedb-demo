@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { BranchResponse } from "@/types/api";
 import Badge from "@/components/ui/Badge";
 import Button from "@/components/ui/Button";
@@ -16,6 +16,7 @@ interface BranchesTabProps {
 }
 
 export default function BranchesTab({ repositoryId, branches: initialBranches }: BranchesTabProps) {
+  const api = useApiClient();
   const [branches, setBranches] = useState(initialBranches);
   const [deletingBranch, setDeletingBranch] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -24,7 +25,7 @@ export default function BranchesTab({ repositoryId, branches: initialBranches }:
     if (!deletingBranch) return;
     setLoading(true);
     try {
-      await clientApi.delete(`/repositories/${repositoryId}/branches/${deletingBranch}`);
+      await api.delete(`/repositories/${repositoryId}/branches/${deletingBranch}`);
       setBranches((prev) => prev.filter((b) => b.name !== deletingBranch));
       toast.success(`Branch "${deletingBranch}" deleted`);
     } catch {

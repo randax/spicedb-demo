@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { BranchProtectionResponse } from "@/types/api";
 import Section from "@/components/ui/Section";
 import Card from "@/components/ui/Card";
@@ -18,6 +18,7 @@ interface BranchProtectionRulesProps {
 }
 
 export default function BranchProtectionRules({ repositoryId }: BranchProtectionRulesProps) {
+  const api = useApiClient();
   const [rules, setRules] = useState<BranchProtectionResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
@@ -26,18 +27,18 @@ export default function BranchProtectionRules({ repositoryId }: BranchProtection
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
-    clientApi
+    api
       .get<BranchProtectionResponse[]>(`/repositories/${repositoryId}/branch-protection`)
       .then((res) => setRules(res.data))
       .catch(() => {})
       .finally(() => setLoading(false));
-  }, [repositoryId]);
+  }, [repositoryId, api]);
 
   const handleDelete = async () => {
     if (!deletingRule) return;
     setDeleting(true);
     try {
-      await clientApi.delete(`/branch-protection/${deletingRule.id}`);
+      await api.delete(`/branch-protection/${deletingRule.id}`);
       setRules((prev) => prev.filter((r) => r.id !== deletingRule.id));
       toast.success("Protection rule deleted");
     } catch {

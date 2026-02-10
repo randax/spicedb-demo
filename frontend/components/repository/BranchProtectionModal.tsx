@@ -3,7 +3,7 @@
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createBranchProtectionSchema, type CreateBranchProtectionFormData } from "@/lib/validators";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { BranchProtectionResponse } from "@/types/api";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
@@ -27,6 +27,7 @@ export default function BranchProtectionModal({
   existingRule,
   onSaved,
 }: BranchProtectionModalProps) {
+  const api = useApiClient();
   const {
     register,
     handleSubmit,
@@ -57,12 +58,12 @@ export default function BranchProtectionModal({
     try {
       let res;
       if (existingRule) {
-        res = await clientApi.patch<BranchProtectionResponse>(
+        res = await api.patch<BranchProtectionResponse>(
           `/branch-protection/${existingRule.id}`,
           data
         );
       } else {
-        res = await clientApi.post<BranchProtectionResponse>(
+        res = await api.post<BranchProtectionResponse>(
           `/repositories/${repositoryId}/branch-protection`,
           data
         );

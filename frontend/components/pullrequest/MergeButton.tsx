@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { PullRequestResponse, ReviewResponse, BranchProtectionResponse, MergeStrategy } from "@/types/api";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
@@ -19,6 +19,7 @@ interface MergeButtonProps {
 
 export default function MergeButton({ pullRequest, reviews, protectionRules }: MergeButtonProps) {
   const router = useRouter();
+  const api = useApiClient();
   const [mergeStrategy, setMergeStrategy] = useState<MergeStrategy>("merge");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -46,7 +47,7 @@ export default function MergeButton({ pullRequest, reviews, protectionRules }: M
   const handleMerge = async () => {
     setLoading(true);
     try {
-      await clientApi.post(`/pulls/${pullRequest.id}/merge`, { mergeStrategy });
+      await api.post(`/pulls/${pullRequest.id}/merge`, { mergeStrategy });
       toast.success("Pull request merged!");
       router.refresh();
     } catch {

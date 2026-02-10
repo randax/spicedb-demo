@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { TeamMemberResponse, UserResponse } from "@/types/api";
 import Modal from "@/components/ui/Modal";
 import Button from "@/components/ui/Button";
@@ -17,6 +17,7 @@ interface AddMemberModalProps {
 }
 
 export default function AddMemberModal({ open, onClose, teamId, onAdded }: AddMemberModalProps) {
+  const api = useApiClient();
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<UserResponse[]>([]);
   const [selectedUsers, setSelectedUsers] = useState<UserResponse[]>([]);
@@ -30,7 +31,7 @@ export default function AddMemberModal({ open, onClose, teamId, onAdded }: AddMe
     }
 
     try {
-      const res = await clientApi.get<{ users: UserResponse[] }>(`/users?q=${encodeURIComponent(query)}`);
+      const res = await api.get<{ users: UserResponse[] }>(`/users?q=${encodeURIComponent(query)}`);
       setSearchResults(res.data.users.filter((u) => !selectedUsers.find((s) => s.id === u.id)));
     } catch {
       // Ignore
@@ -42,7 +43,7 @@ export default function AddMemberModal({ open, onClose, teamId, onAdded }: AddMe
 
     setLoading(true);
     try {
-      const res = await clientApi.post<TeamMemberResponse[]>(
+      const res = await api.post<TeamMemberResponse[]>(
         `/teams/${teamId}/members`,
         { userIds: selectedUsers.map((u) => u.id) }
       );

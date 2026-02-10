@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { updateTeamSchema, type UpdateTeamFormData } from "@/lib/validators";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { TeamResponse } from "@/types/api";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -23,6 +23,7 @@ interface SettingsTabProps {
 
 export default function SettingsTab({ team }: SettingsTabProps) {
   const router = useRouter();
+  const api = useApiClient();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -41,7 +42,7 @@ export default function SettingsTab({ team }: SettingsTabProps) {
 
   const onSubmit = async (data: UpdateTeamFormData) => {
     try {
-      await clientApi.patch(`/teams/${team.id}`, data);
+      await api.patch(`/teams/${team.id}`, data);
       toast.success("Team updated");
       router.refresh();
     } catch {
@@ -52,7 +53,7 @@ export default function SettingsTab({ team }: SettingsTabProps) {
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      await clientApi.delete(`/teams/${team.id}`);
+      await api.delete(`/teams/${team.id}`);
       toast.success("Team deleted");
       router.push(`/orgs/${team.organizationId}`);
     } catch {

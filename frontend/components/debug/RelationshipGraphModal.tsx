@@ -1,7 +1,11 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Modal from "@/components/ui/Modal";
 import RelationshipGraph from "./RelationshipGraph";
+import LoadingSpinner from "@/components/ui/LoadingSpinner";
+import { useApiClient } from "@/lib/use-api-client";
+import type { RelationshipGraphResponse } from "@/types/api";
 
 interface RelationshipGraphModalProps {
   open: boolean;
@@ -11,25 +15,6 @@ interface RelationshipGraphModalProps {
   resourceName: string;
 }
 
-// Sample data generator for demo purposes
-function generateSampleData(resourceType: string, resourceName: string) {
-  const nodes = [
-    { id: "user-1", type: "user", label: "Current User" },
-    { id: "org-1", type: "organization", label: "My Org" },
-    { id: "team-1", type: "team", label: "Engineering" },
-    { id: `${resourceType}-1`, type: resourceType, label: resourceName },
-  ];
-
-  const edges = [
-    { source: "user-1", target: "org-1", relation: "member" },
-    { source: "user-1", target: "team-1", relation: "member" },
-    { source: "team-1", target: "org-1", relation: "child" },
-    { source: "team-1", target: `${resourceType}-1`, relation: "write" },
-  ];
-
-  return { nodes, edges };
-}
-
 export default function RelationshipGraphModal({
   open,
   onClose,
@@ -37,7 +22,24 @@ export default function RelationshipGraphModal({
   resourceId,
   resourceName,
 }: RelationshipGraphModalProps) {
-  const { nodes, edges } = generateSampleData(resourceType, resourceName);
+  const api = useApiClient();
+  const [data, setData] = useState<RelationshipGraphResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    setLoading(true);
+    setError(null);
+    api
+      .get<RelationshipGraphResponse>(`/debug/relationships/${resourceType}/${resourceId}`)
+      .then((res) => setData(res.data))
+      .catch((err) => setError(err.message || "Failed to load relationship graph"))
+      .finally(() => setLoading(false));
+  }, [open, resourceType, resourceId, api]);
+
+  const highlightedUserId = data?.nodes.find((n) => n.type === "user" && n.highlighted)?.id;
 
   return (
     <Modal open={open} onClose={onClose} title={`Relationships: ${resourceName}`} size="xl">
@@ -45,7 +47,19 @@ export default function RelationshipGraphModal({
         This graph shows how permissions flow from users through teams and organizations
         to the target resource. Your access path is highlighted.
       </p>
-      <RelationshipGraph nodes={nodes} edges={edges} highlightUserId="user-1" />
+      {loading ? (
+        <div className="flex justify-center py-12">
+          <LoadingSpinner />
+        </div>
+      ) : error ? (
+        <div className="text-center py-8 text-sm text-danger-600">{error}</div>
+      ) : data ? (
+        <RelationshipGraph
+          nodes={data.nodes}
+          edges={data.edges}
+          highlightUserId={highlightedUserId}
+        />
+      ) : null}
     </Modal>
   );
 }

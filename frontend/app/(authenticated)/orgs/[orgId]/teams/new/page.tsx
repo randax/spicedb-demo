@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createTeamSchema, type CreateTeamFormData } from "@/lib/validators";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { TeamResponse } from "@/types/api";
 import Container from "@/components/ui/Container";
 import PageHeader from "@/components/ui/PageHeader";
@@ -19,6 +19,7 @@ import toast from "react-hot-toast";
 export default function NewTeamPage() {
   const params = useParams();
   const router = useRouter();
+  const api = useApiClient();
   const orgId = params.orgId as string;
 
   const {
@@ -34,7 +35,7 @@ export default function NewTeamPage() {
 
   const onSubmit = async (data: CreateTeamFormData) => {
     try {
-      const res = await clientApi.post<TeamResponse>(`/organizations/${orgId}/teams`, data);
+      const res = await api.post<TeamResponse>(`/organizations/${orgId}/teams`, data);
       toast.success("Team created");
       router.push(`/teams/${res.data.id}`);
     } catch {

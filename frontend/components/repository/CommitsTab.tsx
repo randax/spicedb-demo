@@ -1,8 +1,10 @@
 "use client";
 
 import { formatDistanceToNow } from "date-fns";
+import { useMemo } from "react";
 import useSWR from "swr";
-import { swrFetcher } from "@/lib/api-client";
+import { createSwrFetcherWithDebug } from "@/lib/api-client";
+import { useDebug } from "@/lib/debug-context";
 import type { CommitResponse } from "@/types/api";
 import Avatar from "@/components/ui/Avatar";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
@@ -14,9 +16,11 @@ interface CommitsTabProps {
 }
 
 export default function CommitsTab({ repositoryId }: CommitsTabProps) {
+  const { addCheck } = useDebug();
+  const fetcher = useMemo(() => createSwrFetcherWithDebug(addCheck), [addCheck]);
   const { data: commits, isLoading } = useSWR<CommitResponse[]>(
     `/repositories/${repositoryId}/commits`,
-    swrFetcher
+    fetcher
   );
 
   if (isLoading) {

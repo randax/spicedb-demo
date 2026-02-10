@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { updateOrganizationSchema, type UpdateOrganizationFormData } from "@/lib/validators";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { OrganizationResponse } from "@/types/api";
 import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
@@ -22,6 +22,7 @@ interface SettingsTabProps {
 
 export default function SettingsTab({ organization }: SettingsTabProps) {
   const router = useRouter();
+  const api = useApiClient();
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
@@ -39,7 +40,7 @@ export default function SettingsTab({ organization }: SettingsTabProps) {
 
   const onSubmit = async (data: UpdateOrganizationFormData) => {
     try {
-      await clientApi.patch(`/organizations/${organization.id}`, data);
+      await api.patch(`/organizations/${organization.id}`, data);
       toast.success("Organization updated");
       router.refresh();
     } catch {
@@ -50,7 +51,7 @@ export default function SettingsTab({ organization }: SettingsTabProps) {
   const handleDelete = async () => {
     setDeleting(true);
     try {
-      await clientApi.delete(`/organizations/${organization.id}`);
+      await api.delete(`/organizations/${organization.id}`);
       toast.success("Organization deleted");
       router.push("/dashboard");
     } catch {

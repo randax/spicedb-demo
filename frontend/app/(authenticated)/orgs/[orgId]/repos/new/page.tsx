@@ -4,7 +4,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createRepositorySchema, type CreateRepositoryFormData } from "@/lib/validators";
-import { clientApi } from "@/lib/api-client";
+import { useApiClient } from "@/lib/use-api-client";
 import type { RepositoryResponse } from "@/types/api";
 import Container from "@/components/ui/Container";
 import PageHeader from "@/components/ui/PageHeader";
@@ -20,6 +20,7 @@ import toast from "react-hot-toast";
 export default function NewRepositoryPage() {
   const params = useParams();
   const router = useRouter();
+  const api = useApiClient();
   const orgId = params.orgId as string;
 
   const {
@@ -40,7 +41,7 @@ export default function NewRepositoryPage() {
 
   const onSubmit = async (data: CreateRepositoryFormData) => {
     try {
-      const res = await clientApi.post<RepositoryResponse>(`/organizations/${orgId}/repositories`, data);
+      const res = await api.post<RepositoryResponse>(`/organizations/${orgId}/repositories`, data);
       toast.success("Repository created");
       router.push(`/repos/${orgId}/${res.data.id}`);
     } catch {
