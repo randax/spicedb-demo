@@ -58,6 +58,8 @@ spicedb:
 gitty:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000}
+  git:
+    storage-path: ${GIT_STORAGE_PATH:/var/gitty/repositories}
 
 logging:
   level:

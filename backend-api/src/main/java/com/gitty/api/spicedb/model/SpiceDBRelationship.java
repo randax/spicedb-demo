@@ -16,6 +16,7 @@ public class SpiceDBRelationship {
 
     private String subjectType;
     private String subjectId;
+    private String subjectRelation;
     private String relation;
     private String resourceType;
     private String resourceId;
@@ -40,23 +41,30 @@ public class SpiceDBRelationship {
 
     public Relationship toAuthzedRelationship() {
         validate();
+        SubjectReference.Builder subjectBuilder = SubjectReference.newBuilder()
+                .setObject(ObjectReference.newBuilder()
+                        .setObjectType(subjectType)
+                        .setObjectId(subjectId)
+                        .build());
+        if (subjectRelation != null && !subjectRelation.isBlank()) {
+            subjectBuilder.setOptionalRelation(subjectRelation);
+        }
         return Relationship.newBuilder()
                 .setResource(ObjectReference.newBuilder()
                         .setObjectType(resourceType)
                         .setObjectId(resourceId)
                         .build())
                 .setRelation(relation)
-                .setSubject(SubjectReference.newBuilder()
-                        .setObject(ObjectReference.newBuilder()
-                                .setObjectType(subjectType)
-                                .setObjectId(subjectId)
-                                .build())
-                        .build())
+                .setSubject(subjectBuilder.build())
                 .build();
     }
 
     @Override
     public String toString() {
-        return resourceType + ":" + resourceId + "#" + relation + "@" + subjectType + ":" + subjectId;
+        String subject = subjectType + ":" + subjectId;
+        if (subjectRelation != null && !subjectRelation.isBlank()) {
+            subject += "#" + subjectRelation;
+        }
+        return resourceType + ":" + resourceId + "#" + relation + "@" + subject;
     }
 }

@@ -136,12 +136,14 @@ public class RelationshipWriter {
         while (responseIterator.hasNext()) {
             ReadRelationshipsResponse response = responseIterator.next();
             Relationship rel = response.getRelationship();
+            String optionalRelation = rel.getSubject().getOptionalRelation();
             results.add(SpiceDBRelationship.builder()
                     .resourceType(rel.getResource().getObjectType())
                     .resourceId(rel.getResource().getObjectId())
                     .relation(rel.getRelation())
                     .subjectType(rel.getSubject().getObject().getObjectType())
                     .subjectId(rel.getSubject().getObject().getObjectId())
+                    .subjectRelation(optionalRelation.isEmpty() ? null : optionalRelation)
                     .build());
         }
 
@@ -178,12 +180,14 @@ public class RelationshipWriter {
         while (responseIterator.hasNext()) {
             ReadRelationshipsResponse response = responseIterator.next();
             Relationship rel = response.getRelationship();
+            String optionalRelation = rel.getSubject().getOptionalRelation();
             results.add(SpiceDBRelationship.builder()
                     .resourceType(rel.getResource().getObjectType())
                     .resourceId(rel.getResource().getObjectId())
                     .relation(rel.getRelation())
                     .subjectType(rel.getSubject().getObject().getObjectType())
                     .subjectId(rel.getSubject().getObject().getObjectId())
+                    .subjectRelation(optionalRelation.isEmpty() ? null : optionalRelation)
                     .build());
         }
 
