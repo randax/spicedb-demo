@@ -22,7 +22,7 @@ export default function RelationshipGraphModal({
   resourceId,
   resourceName,
 }: RelationshipGraphModalProps) {
-  const api = useApiClient();
+  const { get } = useApiClient();
   const [data, setData] = useState<RelationshipGraphResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -32,12 +32,11 @@ export default function RelationshipGraphModal({
 
     setLoading(true);
     setError(null);
-    api
-      .get<RelationshipGraphResponse>(`/debug/relationships/${resourceType}/${resourceId}`)
+    get<RelationshipGraphResponse>(`/debug/relationships/${resourceType}/${resourceId}`)
       .then((res) => setData(res.data))
       .catch((err) => setError(err.message || "Failed to load relationship graph"))
       .finally(() => setLoading(false));
-  }, [open, resourceType, resourceId, api]);
+  }, [open, resourceType, resourceId, get]);
 
   const highlightedUserId = data?.nodes.find((n) => n.type === "user" && n.highlighted)?.id;
 
