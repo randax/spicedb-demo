@@ -98,16 +98,21 @@ public class BranchProtectionService {
             return;
         }
 
-        long approvalCount = prReviewRepository.countByPullRequestIdAndStatus(
+        List<PRReview> approvedReviews = prReviewRepository.findByPullRequestIdAndStatus(
                 pr.getId(), PRReviewStatus.approved);
 
-        if (approvalCount < rule.getRequiredApprovals()) {
+        long distinctApproverCount = approvedReviews.stream()
+                .map(review -> review.getReviewer().getId())
+                .distinct()
+                .count();
+
+        if (distinctApproverCount < rule.getRequiredApprovals()) {
             throw new BranchProtectionException(
                     "This PR requires " + rule.getRequiredApprovals() + " approval(s) but only has "
-                            + approvalCount + ". Ask team members to review and approve this PR.",
+                            + distinctApproverCount + " distinct reviewer approval(s). Ask team members to review and approve this PR.",
                     "required_approvals",
                     rule.getRequiredApprovals() + " approval(s) needed",
-                    approvalCount + " approval(s) received"
+                    distinctApproverCount + " distinct approval(s) received"
             );
         }
     }
@@ -173,8 +178,13 @@ public class BranchProtectionService {
                 orgName, repoName, pr.getBaseBranch());
 
         if (codeOwners.isEmpty()) {
-            log.debug("No CODEOWNERS file found, skipping code owner validation");
-            return;
+            throw new BranchProtectionException(
+                    "Code owner approval is required but no CODEOWNERS file was found in the repository. "
+                            + "Add a CODEOWNERS file to define code ownership before merging.",
+                    "require_code_owner_approval",
+                    "CODEOWNERS file must be present",
+                    "CODEOWNERS file is missing"
+            );
         }
 
         List<String> changedFiles;
@@ -182,8 +192,13 @@ public class BranchProtectionService {
             changedFiles = gitRepositoryService.getChangedFiles(
                     orgName, repoName, pr.getBaseBranch(), pr.getHeadBranch());
         } catch (Exception e) {
-            log.warn("Could not determine changed files for code owner check: {}", e.getMessage());
-            return;
+            throw new BranchProtectionException(
+                    "Code owner approval is required but the changed files could not be determined: "
+                            + e.getMessage() + ". Ensure both branches exist and are accessible.",
+                    "require_code_owner_approval",
+                    "Changed files must be readable",
+                    "Failed to read changed files: " + e.getMessage()
+            );
         }
 
         if (changedFiles.isEmpty()) {

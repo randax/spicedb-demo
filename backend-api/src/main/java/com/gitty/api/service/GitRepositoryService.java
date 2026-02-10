@@ -425,9 +425,10 @@ public class GitRepositoryService {
     }
 
     /**
-     * Merge head branch into base branch.
+     * Merge head branch into base branch using the specified strategy.
      *
-     * @return the merge commit SHA
+     * @param mergeStrategy one of "merge", "squash", or "rebase"
+     * @return the resulting commit SHA
      */
     public String mergeBranches(String orgName, String repoName, String baseBranch, String headBranch,
                                 String mergeStrategy, User user) {
@@ -449,56 +450,172 @@ public class GitRepositoryService {
                 RevCommit baseCommit = revWalk.parseCommit(baseId);
                 RevCommit headCommit = revWalk.parseCommit(headId);
 
-                // Perform merge using JGit's low-level merge
                 PersonIdent committer = new PersonIdent(
                         user.getDisplayName() != null ? user.getDisplayName() : user.getUsername(),
                         user.getEmail());
 
-                ObjectInserter inserter = repo.newObjectInserter();
-
-                // Use recursive merge strategy
-                org.eclipse.jgit.merge.Merger merger = MergeStrategy.RECURSIVE.newMerger(repo, true);
-                boolean canMerge = merger.merge(baseCommit, headCommit);
-
-                if (!canMerge) {
-                    throw new RuntimeException("Merge conflict between " + baseBranch + " and " + headBranch
-                            + ". Please resolve conflicts before merging.");
-                }
-
-                ObjectId mergedTreeId = merger.getResultTreeId();
-
-                // Create merge commit
-                CommitBuilder commitBuilder = new CommitBuilder();
-                commitBuilder.setTreeId(mergedTreeId);
-                commitBuilder.setParentIds(baseCommit, headCommit);
-                commitBuilder.setAuthor(committer);
-                commitBuilder.setCommitter(committer);
-                commitBuilder.setMessage("Merge branch '" + headBranch + "' into " + baseBranch);
-
-                ObjectId mergeCommitId = inserter.insert(commitBuilder);
-                inserter.flush();
-
-                // Update base branch ref to point to merge commit
-                RefUpdate refUpdate = repo.updateRef("refs/heads/" + baseBranch);
-                refUpdate.setNewObjectId(mergeCommitId);
-                refUpdate.setExpectedOldObjectId(baseId);
-                RefUpdate.Result result = refUpdate.update();
-
-                if (result != RefUpdate.Result.FAST_FORWARD && result != RefUpdate.Result.NEW
-                        && result != RefUpdate.Result.NO_CHANGE) {
-                    log.warn("Ref update result for merge: {}", result);
-                }
-
-                log.info("Merge completed: commitSha={}", mergeCommitId.getName());
-                return mergeCommitId.getName();
+                return switch (mergeStrategy) {
+                    case "squash" -> performSquashMerge(repo, baseBranch, headBranch, baseCommit, headCommit, committer);
+                    case "rebase" -> performRebaseMerge(repo, baseBranch, headBranch, baseCommit, headCommit, committer);
+                    default -> performMergeCommit(repo, baseBranch, headBranch, baseCommit, headCommit, committer);
+                };
             }
         } catch (NotFoundException e) {
             throw e;
         } catch (RuntimeException e) {
             throw e;
         } catch (IOException e) {
-            log.error("Failed to merge branches: org={}, repo={}, base={}, head={}", orgName, repoName, baseBranch, headBranch, e);
-            throw new RuntimeException("Failed to merge branches", e);
+            log.error("Failed to {} branches: org={}, repo={}, base={}, head={}",
+                    mergeStrategy, orgName, repoName, baseBranch, headBranch, e);
+            throw new RuntimeException("Failed to " + mergeStrategy + " branches", e);
+        }
+    }
+
+    private String performMergeCommit(Repository repo, String baseBranch, String headBranch,
+                                       RevCommit baseCommit, RevCommit headCommit, PersonIdent committer)
+            throws IOException {
+        org.eclipse.jgit.merge.Merger merger = MergeStrategy.RECURSIVE.newMerger(repo, true);
+        boolean canMerge = merger.merge(baseCommit, headCommit);
+
+        if (!canMerge) {
+            throw new RuntimeException("Merge conflict between " + baseBranch + " and " + headBranch
+                    + ". Please resolve conflicts before merging.");
+        }
+
+        ObjectId mergedTreeId = merger.getResultTreeId();
+
+        ObjectInserter inserter = repo.newObjectInserter();
+        CommitBuilder commitBuilder = new CommitBuilder();
+        commitBuilder.setTreeId(mergedTreeId);
+        commitBuilder.setParentIds(baseCommit, headCommit);
+        commitBuilder.setAuthor(committer);
+        commitBuilder.setCommitter(committer);
+        commitBuilder.setMessage("Merge branch '" + headBranch + "' into " + baseBranch);
+
+        ObjectId mergeCommitId = inserter.insert(commitBuilder);
+        inserter.flush();
+
+        updateBranchRef(repo, baseBranch, mergeCommitId, baseCommit.getId());
+
+        log.info("Merge commit completed: commitSha={}", mergeCommitId.getName());
+        return mergeCommitId.getName();
+    }
+
+    private String performSquashMerge(Repository repo, String baseBranch, String headBranch,
+                                       RevCommit baseCommit, RevCommit headCommit, PersonIdent committer)
+            throws IOException {
+        org.eclipse.jgit.merge.Merger merger = MergeStrategy.RECURSIVE.newMerger(repo, true);
+        boolean canMerge = merger.merge(baseCommit, headCommit);
+
+        if (!canMerge) {
+            throw new RuntimeException("Squash merge conflict between " + baseBranch + " and " + headBranch
+                    + ". Please resolve conflicts before merging.");
+        }
+
+        ObjectId mergedTreeId = merger.getResultTreeId();
+
+        // Collect commit messages from head branch for the squash message
+        StringBuilder squashMessage = new StringBuilder();
+        squashMessage.append("Squash merge branch '").append(headBranch).append("' into ").append(baseBranch).append("\n\n");
+
+        try (RevWalk walk = new RevWalk(repo)) {
+            walk.markStart(walk.parseCommit(headCommit.getId()));
+            walk.markUninteresting(walk.parseCommit(baseCommit.getId()));
+            for (RevCommit commit : walk) {
+                squashMessage.append("* ").append(commit.getShortMessage()).append("\n");
+            }
+        }
+
+        // Create a single-parent commit (only base as parent)
+        ObjectInserter inserter = repo.newObjectInserter();
+        CommitBuilder commitBuilder = new CommitBuilder();
+        commitBuilder.setTreeId(mergedTreeId);
+        commitBuilder.setParentId(baseCommit);
+        commitBuilder.setAuthor(committer);
+        commitBuilder.setCommitter(committer);
+        commitBuilder.setMessage(squashMessage.toString().trim());
+
+        ObjectId squashCommitId = inserter.insert(commitBuilder);
+        inserter.flush();
+
+        updateBranchRef(repo, baseBranch, squashCommitId, baseCommit.getId());
+
+        log.info("Squash merge completed: commitSha={}", squashCommitId.getName());
+        return squashCommitId.getName();
+    }
+
+    private String performRebaseMerge(Repository repo, String baseBranch, String headBranch,
+                                       RevCommit baseCommit, RevCommit headCommit, PersonIdent committer)
+            throws IOException {
+        // Collect commits from head branch that are not in base branch
+        List<RevCommit> commitsToRebase = new ArrayList<>();
+        try (RevWalk walk = new RevWalk(repo)) {
+            walk.markStart(walk.parseCommit(headCommit.getId()));
+            walk.markUninteresting(walk.parseCommit(baseCommit.getId()));
+            for (RevCommit commit : walk) {
+                commitsToRebase.add(commit);
+            }
+        }
+
+        // Reverse to replay in chronological order (oldest first)
+        Collections.reverse(commitsToRebase);
+
+        ObjectId currentBase = baseCommit.getId();
+
+        // Cherry-pick each commit onto the base
+        for (RevCommit commit : commitsToRebase) {
+            try (RevWalk walk = new RevWalk(repo)) {
+                RevCommit currentBaseCommit = walk.parseCommit(currentBase);
+                RevCommit parentCommit = commit.getParentCount() > 0
+                        ? walk.parseCommit(commit.getParent(0).getId())
+                        : null;
+
+                org.eclipse.jgit.merge.Merger merger = MergeStrategy.RECURSIVE.newMerger(repo, true);
+                boolean canMerge;
+
+                if (parentCommit != null) {
+                    // Three-way merge: base=parent, ours=currentBase, theirs=commit
+                    canMerge = merger.merge(currentBaseCommit, commit);
+                } else {
+                    canMerge = merger.merge(currentBaseCommit, commit);
+                }
+
+                if (!canMerge) {
+                    throw new RuntimeException("Rebase conflict when applying commit " + commit.getName()
+                            + " onto " + baseBranch + ". Please resolve conflicts before merging.");
+                }
+
+                ObjectId rebasedTreeId = merger.getResultTreeId();
+
+                ObjectInserter inserter = repo.newObjectInserter();
+                CommitBuilder commitBuilder = new CommitBuilder();
+                commitBuilder.setTreeId(rebasedTreeId);
+                commitBuilder.setParentId(currentBaseCommit);
+                commitBuilder.setAuthor(commit.getAuthorIdent());
+                commitBuilder.setCommitter(committer);
+                commitBuilder.setMessage(commit.getFullMessage());
+
+                currentBase = inserter.insert(commitBuilder);
+                inserter.flush();
+            }
+        }
+
+        updateBranchRef(repo, baseBranch, currentBase, baseCommit.getId());
+
+        log.info("Rebase merge completed: commitSha={}", currentBase.getName());
+        return currentBase.getName();
+    }
+
+    private void updateBranchRef(Repository repo, String branchName, ObjectId newId, ObjectId expectedOldId)
+            throws IOException {
+        RefUpdate refUpdate = repo.updateRef("refs/heads/" + branchName);
+        refUpdate.setNewObjectId(newId);
+        refUpdate.setExpectedOldObjectId(expectedOldId);
+        RefUpdate.Result result = refUpdate.update();
+
+        if (result != RefUpdate.Result.FAST_FORWARD && result != RefUpdate.Result.NEW
+                && result != RefUpdate.Result.NO_CHANGE) {
+            log.warn("Ref update result for branch {}: {}", branchName, result);
         }
     }
 
