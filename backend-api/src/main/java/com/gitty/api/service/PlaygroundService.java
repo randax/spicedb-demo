@@ -96,6 +96,7 @@ public class PlaygroundService {
             // Check for required 'definition' keywords
             boolean hasDefinition = false;
             Set<String> definedTypes = new HashSet<>();
+            Map<String, Integer> defLineMap = new HashMap<>();
             for (int i = 0; i < lines.length; i++) {
                 String trimmed = lines[i].trim();
                 if (trimmed.startsWith("definition ")) {
@@ -103,6 +104,7 @@ public class PlaygroundService {
                     String typeName = trimmed.substring(11).split("\\s+")[0].replace("{", "").trim();
                     if (!typeName.isEmpty()) {
                         definedTypes.add(typeName);
+                        defLineMap.put(typeName, i + 1);
                     }
                 }
             }
@@ -145,11 +147,11 @@ public class PlaygroundService {
                 }
             }
 
-            // Build dependency graph and check for circular dependencies
+            // Build dependency graph, validate permission expression types, and check for circular dependencies
             Map<String, Set<String>> depGraph = new HashMap<>();
             String currentDef = null;
-            for (String line : lines) {
-                String trimmed = line.trim();
+            for (int i = 0; i < lines.length; i++) {
+                String trimmed = lines[i].trim();
                 if (trimmed.startsWith("definition ")) {
                     currentDef = trimmed.substring(11).split("\\s+")[0].replace("{", "").trim();
                     depGraph.putIfAbsent(currentDef, new HashSet<>());
@@ -160,8 +162,14 @@ public class PlaygroundService {
                     for (String token : tokens) {
                         if (token.contains("->")) {
                             String depType = token.split("->")[0].trim();
-                            if (!depType.isEmpty() && definedTypes.contains(depType)) {
-                                depGraph.computeIfAbsent(currentDef, k -> new HashSet<>()).add(depType);
+                            if (!depType.isEmpty()) {
+                                if (definedTypes.contains(depType)) {
+                                    depGraph.computeIfAbsent(currentDef, k -> new HashSet<>()).add(depType);
+                                } else {
+                                    errors.add(new ValidationError(i + 1, 1,
+                                            "Undefined type '" + depType + "' referenced in permission expression. "
+                                            + "Did you mean one of: " + definedTypes));
+                                }
                             }
                         }
                     }
@@ -174,7 +182,10 @@ public class PlaygroundService {
             for (String type : depGraph.keySet()) {
                 List<String> cyclePath = new ArrayList<>();
                 if (detectCycle(type, depGraph, visited, inStack, cyclePath)) {
-                    warnings.add("Potential circular dependency detected: " + String.join(" -> ", cyclePath));
+                    String cycleMsg = cyclePath.stream()
+                            .map(t -> t + " (line " + defLineMap.getOrDefault(t, 0) + ")")
+                            .collect(Collectors.joining(" -> "));
+                    warnings.add("Potential circular dependency detected: " + cycleMsg);
                     break;
                 }
             }
