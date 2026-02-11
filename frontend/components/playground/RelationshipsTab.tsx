@@ -103,7 +103,7 @@ export default function RelationshipsTab() {
     );
   }, [relationships]);
 
-  const totalPages = Math.ceil(total / 50);
+  const totalPages = total === -1 ? -1 : Math.ceil(total / 50);
 
   return (
     <div className="flex flex-col h-full">
@@ -142,7 +142,9 @@ export default function RelationshipsTab() {
           <span className="text-xs text-[var(--color-text-muted)]">
             {paginatedData
               ? relationships && relationships.length > 0
-                ? `${page * 50 + 1}-${Math.min((page + 1) * 50, total)} of ${total} relationships`
+                ? total === -1
+                  ? `${page * 50 + 1}-${page * 50 + relationships.length} of many relationships`
+                  : `${page * 50 + 1}-${Math.min((page + 1) * 50, total)} of ${total} relationships`
                 : "0 relationships"
               : "Loading..."}
           </span>
@@ -222,11 +224,11 @@ export default function RelationshipsTab() {
             Previous
           </button>
           <span className="text-xs text-[var(--color-text-muted)]">
-            Page {page + 1}{totalPages > 0 ? ` of ${totalPages}` : ""}
+            {totalPages === -1 ? `Page ${page + 1}` : `Page ${page + 1}${totalPages > 0 ? ` of ${totalPages}` : ""}`}
           </span>
           <button
             onClick={() => setPage(page + 1)}
-            disabled={relationships.length < 50 || (page + 1) >= totalPages}
+            disabled={relationships.length < 50 || (totalPages !== -1 && (page + 1) >= totalPages)}
             className="text-sm px-3 py-1 rounded border border-[var(--color-border)] disabled:opacity-50"
           >
             Next

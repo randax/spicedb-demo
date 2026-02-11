@@ -1,15 +1,22 @@
 package com.gitty.api.config;
 
+import com.gitty.api.entity.User;
+import com.gitty.api.repository.UserRepository;
 import com.gitty.api.security.OAuth2UserService;
+import com.gitty.api.security.UserPrincipal;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.convert.converter.Converter;
+import org.springframework.security.authentication.AbstractAuthenticationToken;
+import org.springframework.security.authentication.AuthenticationCredentialsNotFoundException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
-import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
@@ -22,12 +29,14 @@ import java.util.List;
 public class SecurityConfig {
 
     private final OAuth2UserService oAuth2UserService;
+    private final UserRepository userRepository;
 
     @Value("${gitty.cors.allowed-origins:http://localhost:3000}")
     private String allowedOrigins;
 
-    public SecurityConfig(OAuth2UserService oAuth2UserService) {
+    public SecurityConfig(OAuth2UserService oAuth2UserService, UserRepository userRepository) {
         this.oAuth2UserService = oAuth2UserService;
+        this.userRepository = userRepository;
     }
 
     @Bean
@@ -47,7 +56,8 @@ public class SecurityConfig {
                         .userInfoEndpoint(userInfo -> userInfo
                                 .userService(oAuth2UserService))
                         .defaultSuccessUrl("/api/auth/me", true))
-                .oauth2ResourceServer(oauth2 -> oauth2.jwt(Customizer.withDefaults()))
+                .oauth2ResourceServer(oauth2 -> oauth2
+                        .jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter())))
                 .logout(logout -> logout
                         .logoutUrl("/api/auth/logout")
                         .invalidateHttpSession(true)
@@ -63,6 +73,17 @@ public class SecurityConfig {
                         }));
 
         return http.build();
+    }
+
+    private Converter<Jwt, AbstractAuthenticationToken> jwtAuthenticationConverter() {
+        return jwt -> {
+            String zitadelId = jwt.getSubject();
+            User user = userRepository.findByZitadelId(zitadelId)
+                    .orElseThrow(() -> new AuthenticationCredentialsNotFoundException(
+                            "User not found for JWT subject: " + zitadelId));
+            UserPrincipal principal = new UserPrincipal(user, jwt.getClaims());
+            return new UsernamePasswordAuthenticationToken(principal, jwt, principal.getAuthorities());
+        };
     }
 
     @Bean

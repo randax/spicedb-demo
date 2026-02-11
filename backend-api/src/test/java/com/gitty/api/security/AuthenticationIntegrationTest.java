@@ -98,6 +98,13 @@ class AuthenticationIntegrationTest {
             mockMvc.perform(get("/api/debug/spicedb/schema"))
                     .andExpect(status().isUnauthorized());
         }
+
+        @Test
+        @DisplayName("Relationship graph endpoint returns 401 when not authenticated")
+        void relationshipGraphReturns401WhenNotAuthenticated() throws Exception {
+            mockMvc.perform(get("/api/debug/relationships/user/123"))
+                    .andExpect(status().isUnauthorized());
+        }
     }
 
     @Nested
@@ -129,6 +136,14 @@ class AuthenticationIntegrationTest {
         @DisplayName("Authenticated users can access debug schema endpoint")
         void authenticatedUserCanAccessDebugSchema() throws Exception {
             mockMvc.perform(get("/api/debug/spicedb/schema"))
+                    .andExpect(status().isOk());
+        }
+
+        @Test
+        @WithMockUser(username = "test-zitadel-id")
+        @DisplayName("Authenticated users can access relationship graph endpoint")
+        void authenticatedUserCanAccessRelationshipGraph() throws Exception {
+            mockMvc.perform(get("/api/debug/relationships/user/123"))
                     .andExpect(status().isOk());
         }
     }

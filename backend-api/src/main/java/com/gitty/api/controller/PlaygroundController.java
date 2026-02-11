@@ -95,6 +95,18 @@ public class PlaygroundController {
         return ResponseEntity.ok(playgroundService.searchRepositories(q));
     }
 
+    @GetMapping("/entities/pull_requests")
+    public ResponseEntity<List<EntityOption>> searchPullRequests(@RequestParam(required = false) String q) {
+        log.debug("GET /api/playground/entities/pull_requests (q={})", q);
+        return ResponseEntity.ok(playgroundService.searchPullRequests(q));
+    }
+
+    @GetMapping("/entities/branches")
+    public ResponseEntity<List<EntityOption>> searchBranches(@RequestParam(required = false) String q) {
+        log.debug("GET /api/playground/entities/branches (q={})", q);
+        return ResponseEntity.ok(playgroundService.searchBranches(q));
+    }
+
     // --- Schema Permissions ---
 
     @GetMapping("/schema/permissions")

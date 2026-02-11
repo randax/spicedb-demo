@@ -152,6 +152,18 @@ export async function searchRepositories(query?: string): Promise<EntityOption[]
   return res.data;
 }
 
+export async function searchPullRequests(query?: string): Promise<EntityOption[]> {
+  const params = query ? `?q=${encodeURIComponent(query)}` : "";
+  const res = await clientApi.get<EntityOption[]>(`/playground/entities/pull_requests${params}`);
+  return res.data;
+}
+
+export async function searchBranches(query?: string): Promise<EntityOption[]> {
+  const params = query ? `?q=${encodeURIComponent(query)}` : "";
+  const res = await clientApi.get<EntityOption[]>(`/playground/entities/branches${params}`);
+  return res.data;
+}
+
 // --- Schema Permissions ---
 
 export async function getSchemaPermissions(resourceType: string): Promise<string[]> {

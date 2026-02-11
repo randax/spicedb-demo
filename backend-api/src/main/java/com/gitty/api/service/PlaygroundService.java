@@ -36,6 +36,8 @@ public class PlaygroundService {
     private final OrganizationRepository organizationRepository;
     private final TeamRepository teamRepository;
     private final RepositoryRepository repositoryRepository;
+    private final PullRequestRepository pullRequestRepository;
+    private final BranchProtectionRuleRepository branchProtectionRuleRepository;
 
     public PlaygroundService(
             SchemaServiceGrpc.SchemaServiceBlockingStub schemaStub,
@@ -47,7 +49,9 @@ public class PlaygroundService {
             UserRepository userRepository,
             OrganizationRepository organizationRepository,
             TeamRepository teamRepository,
-            RepositoryRepository repositoryRepository) {
+            RepositoryRepository repositoryRepository,
+            PullRequestRepository pullRequestRepository,
+            BranchProtectionRuleRepository branchProtectionRuleRepository) {
         this.schemaStub = schemaStub;
         this.relationshipWriter = relationshipWriter;
         this.authorizationService = authorizationService;
@@ -58,6 +62,8 @@ public class PlaygroundService {
         this.organizationRepository = organizationRepository;
         this.teamRepository = teamRepository;
         this.repositoryRepository = repositoryRepository;
+        this.pullRequestRepository = pullRequestRepository;
+        this.branchProtectionRuleRepository = branchProtectionRuleRepository;
     }
 
     // --- Schema Management ---
@@ -293,15 +299,24 @@ public class PlaygroundService {
     public PaginatedRelationshipsResponse listRelationships(String resourceType, String searchText, int page, int size) {
         log.debug("Listing relationships for type: {}, search: {}, page: {}, size: {}", resourceType, searchText, page, size);
 
-        List<SpiceDBRelationship> allRelationships = new ArrayList<>();
+        int start = page * size;
+        int needed = start + size;
+        int maxScan = Math.max(needed, 10000);
+        int scanned = 0;
+        boolean hasSearchFilter = searchText != null && !searchText.isBlank();
+        String lowerSearch = hasSearchFilter ? searchText.toLowerCase() : null;
+
+        List<SpiceDBRelationship> collected = new ArrayList<>(Math.min(needed, 500));
+        int total = 0;
 
         String[] types = (resourceType != null && !resourceType.isBlank())
                 ? new String[]{resourceType}
                 : new String[]{"organization", "team", "repository", "pull_request", "branch"};
 
+        boolean scanLimitReached = false;
         for (String type : types) {
+            if (scanLimitReached) break;
             try {
-                // Read all relationships for this type (empty resourceId = all)
                 ReadRelationshipsRequest request = ReadRelationshipsRequest.newBuilder()
                         .setConsistency(Consistency.newBuilder().setFullyConsistent(true).build())
                         .setRelationshipFilter(RelationshipFilter.newBuilder()
@@ -313,48 +328,58 @@ public class PlaygroundService {
                 while (responseIterator.hasNext()) {
                     ReadRelationshipsResponse response = responseIterator.next();
                     Relationship rel = response.getRelationship();
-                    String optionalRelation = rel.getSubject().getOptionalRelation();
-                    allRelationships.add(SpiceDBRelationship.builder()
-                            .resourceType(rel.getResource().getObjectType())
-                            .resourceId(rel.getResource().getObjectId())
-                            .relation(rel.getRelation())
-                            .subjectType(rel.getSubject().getObject().getObjectType())
-                            .subjectId(rel.getSubject().getObject().getObjectId())
-                            .subjectRelation(optionalRelation.isEmpty() ? null : optionalRelation)
-                            .build());
+
+                    if (hasSearchFilter && !matchesSearch(rel, lowerSearch)) {
+                        continue;
+                    }
+
+                    if (collected.size() < needed) {
+                        String optionalRelation = rel.getSubject().getOptionalRelation();
+                        collected.add(SpiceDBRelationship.builder()
+                                .resourceType(rel.getResource().getObjectType())
+                                .resourceId(rel.getResource().getObjectId())
+                                .relation(rel.getRelation())
+                                .subjectType(rel.getSubject().getObject().getObjectType())
+                                .subjectId(rel.getSubject().getObject().getObjectId())
+                                .subjectRelation(optionalRelation.isEmpty() ? null : optionalRelation)
+                                .build());
+                    }
+                    total++;
+                    scanned++;
+                    if (scanned > maxScan) {
+                        scanLimitReached = true;
+                        break;
+                    }
                 }
             } catch (Exception e) {
                 log.warn("Failed to read relationships for type {}: {}", type, e.getMessage());
             }
         }
 
-        // Text search filter
-        if (searchText != null && !searchText.isBlank()) {
-            String lowerSearch = searchText.toLowerCase();
-            allRelationships = allRelationships.stream()
-                    .filter(rel -> rel.getResourceType().toLowerCase().contains(lowerSearch)
-                            || rel.getResourceId().toLowerCase().contains(lowerSearch)
-                            || rel.getRelation().toLowerCase().contains(lowerSearch)
-                            || rel.getSubjectType().toLowerCase().contains(lowerSearch)
-                            || rel.getSubjectId().toLowerCase().contains(lowerSearch)
-                            || (rel.getSubjectRelation() != null && rel.getSubjectRelation().toLowerCase().contains(lowerSearch)))
-                    .collect(Collectors.toList());
+        if (scanned >= maxScan) {
+            total = -1; // sentinel: too many results to count exactly
         }
 
-        int total = allRelationships.size();
-
-        // Pagination
-        int start = page * size;
-        int end = Math.min(start + size, allRelationships.size());
-        if (start >= allRelationships.size()) {
+        if (total != -1 && start >= total) {
             return new PaginatedRelationshipsResponse(List.of(), total, page, size);
         }
 
-        List<RelationshipResponse> items = allRelationships.subList(start, end).stream()
+        int end = Math.min(start + size, collected.size());
+        List<RelationshipResponse> items = collected.subList(start, end).stream()
                 .map(this::toRelationshipResponse)
                 .collect(Collectors.toList());
 
         return new PaginatedRelationshipsResponse(items, total, page, size);
+    }
+
+    private boolean matchesSearch(Relationship rel, String lowerSearch) {
+        return rel.getResource().getObjectType().toLowerCase().contains(lowerSearch)
+                || rel.getResource().getObjectId().toLowerCase().contains(lowerSearch)
+                || rel.getRelation().toLowerCase().contains(lowerSearch)
+                || rel.getSubject().getObject().getObjectType().toLowerCase().contains(lowerSearch)
+                || rel.getSubject().getObject().getObjectId().toLowerCase().contains(lowerSearch)
+                || (!rel.getSubject().getOptionalRelation().isEmpty()
+                    && rel.getSubject().getOptionalRelation().toLowerCase().contains(lowerSearch));
     }
 
     public RelationshipResponse createRelationship(CreateRelationshipRequest request) {
@@ -540,6 +565,36 @@ public class PlaygroundService {
         }
         return repositoryRepository.findByNameContainingIgnoreCase(query, PageRequest.of(0, 20)).stream()
                 .map(r -> new EntityOption(r.getName(), r.getName()))
+                .collect(Collectors.toList());
+    }
+
+    public List<EntityOption> searchPullRequests(String query) {
+        if (query == null || query.isBlank()) {
+            return pullRequestRepository.findAll(PageRequest.of(0, 20)).stream()
+                    .map(pr -> new EntityOption(
+                            pr.getId().toString(),
+                            pr.getRepository().getName() + " #" + pr.getPrNumber() + ": " + pr.getTitle()))
+                    .collect(Collectors.toList());
+        }
+        return pullRequestRepository.findByTitleContainingIgnoreCase(query, PageRequest.of(0, 20)).stream()
+                .map(pr -> new EntityOption(
+                        pr.getId().toString(),
+                        pr.getRepository().getName() + " #" + pr.getPrNumber() + ": " + pr.getTitle()))
+                .collect(Collectors.toList());
+    }
+
+    public List<EntityOption> searchBranches(String query) {
+        if (query == null || query.isBlank()) {
+            return branchProtectionRuleRepository.findAll(PageRequest.of(0, 20)).stream()
+                    .map(rule -> new EntityOption(
+                            rule.getId().toString(),
+                            rule.getBranchPattern() + " (" + rule.getRepository().getName() + ")"))
+                    .collect(Collectors.toList());
+        }
+        return branchProtectionRuleRepository.findByBranchPatternContainingIgnoreCase(query, PageRequest.of(0, 20)).stream()
+                .map(rule -> new EntityOption(
+                        rule.getId().toString(),
+                        rule.getBranchPattern() + " (" + rule.getRepository().getName() + ")"))
                 .collect(Collectors.toList());
     }
 

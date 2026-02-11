@@ -1,13 +1,13 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import { createRelationship, searchUsers, searchOrganizations, searchTeams, searchRepositories } from "@/lib/playground-api";
+import { createRelationship, searchUsers, searchOrganizations, searchTeams, searchRepositories, searchPullRequests, searchBranches } from "@/lib/playground-api";
 import type { EntityOption } from "@/types/playground";
 import SearchableDropdown from "@/components/ui/SearchableDropdown";
 import toast from "react-hot-toast";
 
 const RESOURCE_TYPES = ["organization", "team", "repository", "pull_request", "branch"];
-const SUBJECT_TYPES = ["user", "team"];
+const SUBJECT_TYPES = ["user", "team", "organization", "repository", "pull_request", "branch"];
 
 const RELATIONS_BY_TYPE: Record<string, string[]> = {
   organization: ["owner", "admin", "member", "billing"],
@@ -22,6 +22,8 @@ const ENTITY_SEARCH_MAP: Record<string, (q?: string) => Promise<EntityOption[]>>
   organization: searchOrganizations,
   team: searchTeams,
   repository: searchRepositories,
+  pull_request: searchPullRequests,
+  branch: searchBranches,
 };
 
 interface AddRelationshipModalProps {

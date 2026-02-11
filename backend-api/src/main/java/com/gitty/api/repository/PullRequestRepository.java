@@ -7,6 +7,8 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import org.springframework.data.domain.Pageable;
+
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -26,4 +28,6 @@ public interface PullRequestRepository extends JpaRepository<PullRequest, UUID> 
 
     @Query("SELECT MAX(pr.prNumber) FROM PullRequest pr WHERE pr.repository.id = :repositoryId")
     Optional<Integer> findMaxPrNumberByRepositoryId(@Param("repositoryId") UUID repositoryId);
+
+    List<PullRequest> findByTitleContainingIgnoreCase(String title, Pageable pageable);
 }
