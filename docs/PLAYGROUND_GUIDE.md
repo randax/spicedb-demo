@@ -31,10 +31,19 @@ Browse, create, and delete SpiceDB relationships.
 - Filter by resource type (organization, team, repository, pull_request, branch)
 - Pagination with 50 items per page
 
+**Search:**
+- Use the search input in the toolbar to filter relationships by any field
+- Search is case-insensitive and matches against resource type, resource ID, relation, subject type, subject ID, and subject relation
+- Results update as you type (with 300ms debounce)
+- The toolbar displays "X-Y of Z relationships" showing your position within the total result set
+
 **Creating Relationships:**
 - Click "Add Relationship" to open the creation form
-- Select resource type, ID, relation, subject type, and subject ID
+- Select resource type, then search for the resource ID using the autocomplete dropdown
+- Select a relation from the dropdown
+- Select subject type, then search for the subject ID using the autocomplete dropdown
 - Optional: specify a subject relation (e.g., `effective_member` for team subjects)
+- Entity dropdowns auto-populate from the database - type to search for specific entities
 
 **Deleting Relationships:**
 - Click the trash icon on any relationship row
@@ -45,10 +54,13 @@ Browse, create, and delete SpiceDB relationships.
 Test permission checks interactively against the running SpiceDB instance.
 
 **Usage:**
-1. Enter a subject (e.g., `user:alice`)
-2. Enter a permission (e.g., `push`)
-3. Enter a resource (e.g., `repository:backend-api`)
-4. Click "Check Permission"
+1. Select a subject type from the dropdown (user, team, organization, repository)
+2. Search for a subject ID using the autocomplete dropdown (type to search entities from the database)
+3. Optionally enter a subject relation (e.g., `effective_member`)
+4. Select a resource type - permissions are automatically populated from the current schema
+5. Choose a permission from the dropdown (or type manually if schema permissions aren't available)
+6. Search for a resource ID using the autocomplete dropdown
+7. Click "Check Permission"
 
 **Results:**
 - **ALLOWED** (green): The subject has the specified permission on the resource
@@ -67,10 +79,21 @@ Define expected permission outcomes and validate them in bulk.
 - Specify subject, permission, and resource
 - Add an optional description
 
+**Editing Assertions:**
+- Click the pencil icon on any assertion card to open the edit modal
+- Modify any field (assertion type, subject, permission, resource, description)
+- Click "Save" to apply changes
+
 **Running Validation:**
 - Click "Run All" to execute all assertions
 - Results show pass/fail status with expected vs actual outcomes
 - Failed assertions highlight the discrepancy
+
+**Running Individual Assertions:**
+- Click the play icon on any assertion card to run it individually
+- The result is displayed inline with a highlighted border (green for pass, red for fail)
+- The highlight auto-clears after 5 seconds
+- A toast notification shows the pass/fail result
 
 ### Version History
 
@@ -110,16 +133,19 @@ Export and import the full workspace as YAML.
 3. Click "Validate" to check for errors
 4. Click "Apply Schema" to push to SpiceDB
 5. Open the Permission Tester
-6. Test the new permission with a subject and resource
-7. Create an assertion to codify the expected behavior
+6. Select the resource type - permissions auto-populate from the schema
+7. Select the new permission and test with a subject and resource
+8. Create an assertion to codify the expected behavior
 
 ### Debugging Access Issues
 
 1. Open the Permission Tester
-2. Enter the subject, permission, and resource from the failing check
-3. Review the result and reason
-4. Switch to the Relationships tab to verify the relationships exist
-5. Check if the schema defines the expected permission path
+2. Select the subject type and search for the subject entity
+3. Select the permission and resource
+4. Review the result and reason
+5. Switch to the Relationships tab to verify the relationships exist
+6. Use the search bar to quickly find relevant relationships
+7. Check if the schema defines the expected permission path
 
 ### Modifying the Authorization Model
 
@@ -133,8 +159,10 @@ Export and import the full workspace as YAML.
 
 **Schema validation fails silently:** The validation tries to write the schema to SpiceDB. If SpiceDB is unreachable, the error will be displayed in the validation panel.
 
-**Relationships not appearing:** Ensure the resource type filter is set correctly or set to "All Types".
+**Relationships not appearing:** Ensure the resource type filter is set correctly or set to "All Types". Try using the search bar to find specific relationships.
 
 **Permission check returns unexpected results:** Check that the schema has been applied (look at the version indicator in the Schema Editor toolbar).
 
 **Version save fails:** Ensure the schema has been applied to SpiceDB first. The save version feature captures the currently applied schema.
+
+**Entity search returns no results:** Entity search queries the PostgreSQL database. Ensure the entities (users, organizations, teams, repositories) have been created in the system first.

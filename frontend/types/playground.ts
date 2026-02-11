@@ -109,3 +109,23 @@ export interface AssertionResult {
   expectedResult: boolean;
   reason: string;
 }
+
+export interface EntityOption {
+  id: string;
+  label: string;
+}
+
+export interface PaginatedRelationshipsResponse {
+  items: RelationshipResponse[];
+  total: number;
+  page: number;
+  size: number;
+}
+
+export interface UpdateAssertionRequest {
+  assertionType: "assertTrue" | "assertFalse";
+  subject: string;
+  permission: string;
+  resource: string;
+  description?: string;
+}

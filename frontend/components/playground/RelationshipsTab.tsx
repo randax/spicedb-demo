@@ -1,18 +1,19 @@
 "use client";
 
-import { useState, useCallback, useMemo } from "react";
+import { useState, useCallback, useMemo, useRef, useEffect } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { swrFetcher } from "@/lib/api-client";
 import { deleteRelationship } from "@/lib/playground-api";
 import RelationshipTable from "./RelationshipTable";
 import RelationshipGraph from "@/components/debug/RelationshipGraph";
-import type { RelationshipResponse } from "@/types/playground";
+import type { PaginatedRelationshipsResponse } from "@/types/playground";
 import {
   PlusIcon,
   FunnelIcon,
   TableCellsIcon,
   ShareIcon,
+  MagnifyingGlassIcon,
 } from "@heroicons/react/24/outline";
 import AddRelationshipModal from "./AddRelationshipModal";
 
@@ -23,17 +24,35 @@ export default function RelationshipsTab() {
   const [page, setPage] = useState(0);
   const [showAddModal, setShowAddModal] = useState(false);
   const [viewMode, setViewMode] = useState<"table" | "graph">("table");
+  const [searchText, setSearchText] = useState("");
+  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const debounceRef = useRef<ReturnType<typeof setTimeout>>();
+
+  useEffect(() => {
+    if (debounceRef.current) clearTimeout(debounceRef.current);
+    debounceRef.current = setTimeout(() => {
+      setDebouncedSearch(searchText);
+      setPage(0);
+    }, 300);
+    return () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    };
+  }, [searchText]);
 
   const queryParams = new URLSearchParams();
   if (resourceType) queryParams.set("resourceType", resourceType);
+  if (debouncedSearch) queryParams.set("search", debouncedSearch);
   queryParams.set("page", String(page));
   queryParams.set("size", "50");
 
-  const { data: relationships, mutate, isLoading } = useSWR<RelationshipResponse[]>(
+  const { data: paginatedData, mutate, isLoading } = useSWR<PaginatedRelationshipsResponse>(
     `/playground/relationships?${queryParams.toString()}`,
     swrFetcher,
     { refreshInterval: 0 }
   );
+
+  const relationships = paginatedData?.items;
+  const total = paginatedData?.total ?? 0;
 
   const handleDelete = useCallback(
     async (id: string) => {
@@ -84,6 +103,8 @@ export default function RelationshipsTab() {
     );
   }, [relationships]);
 
+  const totalPages = Math.ceil(total / 50);
+
   return (
     <div className="flex flex-col h-full">
       {/* Toolbar */}
@@ -105,8 +126,25 @@ export default function RelationshipsTab() {
               </option>
             ))}
           </select>
+
+          {/* Search Input */}
+          <div className="relative">
+            <MagnifyingGlassIcon className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+            <input
+              type="text"
+              value={searchText}
+              onChange={(e) => setSearchText(e.target.value)}
+              placeholder="Search relationships..."
+              className="text-sm rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] pl-7 pr-2 py-1 w-48"
+            />
+          </div>
+
           <span className="text-xs text-[var(--color-text-muted)]">
-            {relationships ? `${relationships.length} relationships` : "Loading..."}
+            {paginatedData
+              ? relationships && relationships.length > 0
+                ? `${page * 50 + 1}-${Math.min((page + 1) * 50, total)} of ${total} relationships`
+                : "0 relationships"
+              : "Loading..."}
           </span>
 
           {/* View Mode Toggle */}
@@ -165,7 +203,9 @@ export default function RelationshipsTab() {
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <p className="text-sm text-[var(--color-text-muted)]">No relationships found</p>
             <p className="text-xs text-[var(--color-text-subtle)] mt-1">
-              Create relationships to define access control
+              {debouncedSearch
+                ? "Try a different search term"
+                : "Create relationships to define access control"}
             </p>
           </div>
         )}
@@ -181,10 +221,12 @@ export default function RelationshipsTab() {
           >
             Previous
           </button>
-          <span className="text-xs text-[var(--color-text-muted)]">Page {page + 1}</span>
+          <span className="text-xs text-[var(--color-text-muted)]">
+            Page {page + 1}{totalPages > 0 ? ` of ${totalPages}` : ""}
+          </span>
           <button
             onClick={() => setPage(page + 1)}
-            disabled={relationships.length < 50}
+            disabled={relationships.length < 50 || (page + 1) >= totalPages}
             className="text-sm px-3 py-1 rounded border border-[var(--color-border)] disabled:opacity-50"
           >
             Next

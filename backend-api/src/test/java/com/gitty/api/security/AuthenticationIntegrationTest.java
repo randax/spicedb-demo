@@ -90,9 +90,45 @@ class AuthenticationIntegrationTest {
         }
 
         @Test
-        @DisplayName("Debug endpoints are accessible without authentication")
-        void debugEndpointIsPublic() throws Exception {
+        @DisplayName("Debug endpoints require authentication")
+        void debugEndpointsRequireAuth() throws Exception {
             mockMvc.perform(get("/api/debug/spicedb/health"))
+                    .andExpect(status().isUnauthorized());
+
+            mockMvc.perform(get("/api/debug/spicedb/schema"))
+                    .andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Nested
+    @DisplayName("Authenticated Debug Access")
+    class AuthenticatedDebugAccess {
+
+        @BeforeEach
+        void setUp() {
+            User testUser = User.builder()
+                    .zitadelId("test-zitadel-id")
+                    .username("testuser")
+                    .email("test@gitty.local")
+                    .displayName("Test User")
+                    .build();
+            userRepository.save(testUser);
+        }
+
+        @Test
+        @WithMockUser(username = "test-zitadel-id")
+        @DisplayName("Authenticated users can access debug health endpoint")
+        void authenticatedUserCanAccessDebugHealth() throws Exception {
+            mockMvc.perform(get("/api/debug/spicedb/health"))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.status").exists());
+        }
+
+        @Test
+        @WithMockUser(username = "test-zitadel-id")
+        @DisplayName("Authenticated users can access debug schema endpoint")
+        void authenticatedUserCanAccessDebugSchema() throws Exception {
+            mockMvc.perform(get("/api/debug/spicedb/schema"))
                     .andExpect(status().isOk());
         }
     }

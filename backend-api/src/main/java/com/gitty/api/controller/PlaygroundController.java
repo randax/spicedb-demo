@@ -69,15 +69,50 @@ public class PlaygroundController {
         return ResponseEntity.ok(playgroundService.validateSchema(request.schemaContent()));
     }
 
+    // --- Entity Search ---
+
+    @GetMapping("/entities/users")
+    public ResponseEntity<List<EntityOption>> searchUsers(@RequestParam(required = false) String q) {
+        log.debug("GET /api/playground/entities/users (q={})", q);
+        return ResponseEntity.ok(playgroundService.searchUsers(q));
+    }
+
+    @GetMapping("/entities/organizations")
+    public ResponseEntity<List<EntityOption>> searchOrganizations(@RequestParam(required = false) String q) {
+        log.debug("GET /api/playground/entities/organizations (q={})", q);
+        return ResponseEntity.ok(playgroundService.searchOrganizations(q));
+    }
+
+    @GetMapping("/entities/teams")
+    public ResponseEntity<List<EntityOption>> searchTeams(@RequestParam(required = false) String q) {
+        log.debug("GET /api/playground/entities/teams (q={})", q);
+        return ResponseEntity.ok(playgroundService.searchTeams(q));
+    }
+
+    @GetMapping("/entities/repositories")
+    public ResponseEntity<List<EntityOption>> searchRepositories(@RequestParam(required = false) String q) {
+        log.debug("GET /api/playground/entities/repositories (q={})", q);
+        return ResponseEntity.ok(playgroundService.searchRepositories(q));
+    }
+
+    // --- Schema Permissions ---
+
+    @GetMapping("/schema/permissions")
+    public ResponseEntity<List<String>> getSchemaPermissions(@RequestParam String resourceType) {
+        log.debug("GET /api/playground/schema/permissions (resourceType={})", resourceType);
+        return ResponseEntity.ok(playgroundService.getPermissionsForResourceType(resourceType));
+    }
+
     // --- Relationships ---
 
     @GetMapping("/relationships")
-    public ResponseEntity<List<RelationshipResponse>> listRelationships(
+    public ResponseEntity<PaginatedRelationshipsResponse> listRelationships(
             @RequestParam(required = false) String resourceType,
+            @RequestParam(required = false) String search,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "50") int size) {
-        log.debug("GET /api/playground/relationships (type={}, page={}, size={})", resourceType, page, size);
-        return ResponseEntity.ok(playgroundService.listRelationships(resourceType, page, size));
+        log.debug("GET /api/playground/relationships (type={}, search={}, page={}, size={})", resourceType, search, page, size);
+        return ResponseEntity.ok(playgroundService.listRelationships(resourceType, search, page, size));
     }
 
     @PostMapping("/relationships")
@@ -122,11 +157,25 @@ public class PlaygroundController {
                 .body(playgroundService.createAssertion(user, request));
     }
 
+    @PutMapping("/assertions/{assertionId}")
+    public ResponseEntity<AssertionResponse> updateAssertion(
+            @PathVariable UUID assertionId,
+            @Valid @RequestBody UpdateAssertionRequest request) {
+        log.debug("PUT /api/playground/assertions/{}", assertionId);
+        return ResponseEntity.ok(playgroundService.updateAssertion(assertionId, request));
+    }
+
     @DeleteMapping("/assertions/{assertionId}")
     public ResponseEntity<Void> deleteAssertion(@PathVariable UUID assertionId) {
         log.debug("DELETE /api/playground/assertions/{}", assertionId);
         playgroundService.deleteAssertion(assertionId);
         return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/assertions/{assertionId}/run")
+    public ResponseEntity<AssertionResult> runSingleAssertion(@PathVariable UUID assertionId) {
+        log.debug("POST /api/playground/assertions/{}/run", assertionId);
+        return ResponseEntity.ok(playgroundService.runSingleAssertion(assertionId));
     }
 
     @PostMapping("/assertions/validate")

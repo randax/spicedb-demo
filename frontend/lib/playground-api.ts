@@ -11,6 +11,10 @@ import type {
   ValidationResultResponse,
   SchemaVersionResponse,
   SaveSchemaVersionRequest,
+  EntityOption,
+  PaginatedRelationshipsResponse,
+  UpdateAssertionRequest,
+  AssertionResult,
 } from "@/types/playground";
 
 export async function getSchema(): Promise<SchemaResponse> {
@@ -33,13 +37,15 @@ export async function validateSchema(schemaContent: string): Promise<SchemaValid
 export async function listRelationships(
   resourceType?: string,
   page: number = 0,
-  size: number = 50
-): Promise<RelationshipResponse[]> {
+  size: number = 50,
+  search?: string
+): Promise<PaginatedRelationshipsResponse> {
   const params = new URLSearchParams();
   if (resourceType) params.set("resourceType", resourceType);
+  if (search) params.set("search", search);
   params.set("page", String(page));
   params.set("size", String(size));
-  const res = await clientApi.get<RelationshipResponse[]>(
+  const res = await clientApi.get<PaginatedRelationshipsResponse>(
     `/playground/relationships?${params.toString()}`
   );
   return res.data;
@@ -116,6 +122,59 @@ export async function compareVersions(
 ): Promise<{ diff: string[] }> {
   const res = await clientApi.get<{ diff: string[] }>(
     `/playground/schema/versions/compare?version1=${version1}&version2=${version2}`
+  );
+  return res.data;
+}
+
+// --- Entity Search ---
+
+export async function searchUsers(query?: string): Promise<EntityOption[]> {
+  const params = query ? `?q=${encodeURIComponent(query)}` : "";
+  const res = await clientApi.get<EntityOption[]>(`/playground/entities/users${params}`);
+  return res.data;
+}
+
+export async function searchOrganizations(query?: string): Promise<EntityOption[]> {
+  const params = query ? `?q=${encodeURIComponent(query)}` : "";
+  const res = await clientApi.get<EntityOption[]>(`/playground/entities/organizations${params}`);
+  return res.data;
+}
+
+export async function searchTeams(query?: string): Promise<EntityOption[]> {
+  const params = query ? `?q=${encodeURIComponent(query)}` : "";
+  const res = await clientApi.get<EntityOption[]>(`/playground/entities/teams${params}`);
+  return res.data;
+}
+
+export async function searchRepositories(query?: string): Promise<EntityOption[]> {
+  const params = query ? `?q=${encodeURIComponent(query)}` : "";
+  const res = await clientApi.get<EntityOption[]>(`/playground/entities/repositories${params}`);
+  return res.data;
+}
+
+// --- Schema Permissions ---
+
+export async function getSchemaPermissions(resourceType: string): Promise<string[]> {
+  const res = await clientApi.get<string[]>(
+    `/playground/schema/permissions?resourceType=${encodeURIComponent(resourceType)}`
+  );
+  return res.data;
+}
+
+// --- Assertion Update & Run-Single ---
+
+export async function updateAssertion(
+  id: string,
+  request: UpdateAssertionRequest
+): Promise<AssertionResponse> {
+  const res = await clientApi.put<AssertionResponse>(`/playground/assertions/${id}`, request);
+  return res.data;
+}
+
+export async function runSingleAssertion(id: string): Promise<AssertionResult> {
+  const res = await clientApi.post<AssertionResult>(
+    `/playground/assertions/${id}/run`,
+    {}
   );
   return res.data;
 }

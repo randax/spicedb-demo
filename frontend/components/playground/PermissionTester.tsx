@@ -1,8 +1,16 @@
 "use client";
 
-import { useState, useCallback } from "react";
-import { checkPermission } from "@/lib/playground-api";
-import type { PermissionCheckResponse } from "@/types/playground";
+import { useState, useCallback, useEffect } from "react";
+import {
+  checkPermission,
+  searchUsers,
+  searchOrganizations,
+  searchTeams,
+  searchRepositories,
+  getSchemaPermissions,
+} from "@/lib/playground-api";
+import type { PermissionCheckResponse, EntityOption } from "@/types/playground";
+import SearchableDropdown from "@/components/ui/SearchableDropdown";
 import {
   ShieldCheckIcon,
   CheckCircleIcon,
@@ -10,6 +18,16 @@ import {
   TrashIcon,
   ClockIcon,
 } from "@heroicons/react/24/outline";
+
+const SUBJECT_TYPES = ["user", "team", "organization", "repository"];
+const RESOURCE_TYPES = ["repository", "organization", "team", "pull_request", "branch"];
+
+const ENTITY_SEARCH_MAP: Record<string, (q?: string) => Promise<EntityOption[]>> = {
+  user: searchUsers,
+  organization: searchOrganizations,
+  team: searchTeams,
+  repository: searchRepositories,
+};
 
 interface HistoryEntry {
   subject: string;
@@ -20,16 +38,81 @@ interface HistoryEntry {
 }
 
 export default function PermissionTester() {
-  const [subject, setSubject] = useState("user:");
+  const [subjectType, setSubjectType] = useState("user");
+  const [subjectId, setSubjectId] = useState("");
+  const [subjectRelation, setSubjectRelation] = useState("");
   const [permission, setPermission] = useState("");
-  const [resource, setResource] = useState("");
+  const [resourceType, setResourceType] = useState("repository");
+  const [resourceId, setResourceId] = useState("");
   const [isChecking, setIsChecking] = useState(false);
   const [currentResult, setCurrentResult] = useState<PermissionCheckResponse | null>(null);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
 
+  // Entity search state
+  const [subjectOptions, setSubjectOptions] = useState<EntityOption[]>([]);
+  const [resourceOptions, setResourceOptions] = useState<EntityOption[]>([]);
+  const [subjectLoading, setSubjectLoading] = useState(false);
+  const [resourceLoading, setResourceLoading] = useState(false);
+
+  // Permission dropdown state
+  const [availablePermissions, setAvailablePermissions] = useState<string[]>([]);
+
+  // Fetch permissions when resourceType changes
+  useEffect(() => {
+    if (resourceType) {
+      getSchemaPermissions(resourceType)
+        .then(setAvailablePermissions)
+        .catch(() => setAvailablePermissions([]));
+    }
+  }, [resourceType]);
+
+  const handleSubjectSearch = useCallback(
+    async (query: string) => {
+      const searchFn = ENTITY_SEARCH_MAP[subjectType];
+      if (!searchFn) return;
+      setSubjectLoading(true);
+      try {
+        const results = await searchFn(query || undefined);
+        setSubjectOptions(results);
+      } catch {
+        setSubjectOptions([]);
+      } finally {
+        setSubjectLoading(false);
+      }
+    },
+    [subjectType]
+  );
+
+  const handleResourceSearch = useCallback(
+    async (query: string) => {
+      const searchFn = ENTITY_SEARCH_MAP[resourceType];
+      if (!searchFn) return;
+      setResourceLoading(true);
+      try {
+        const results = await searchFn(query || undefined);
+        setResourceOptions(results);
+      } catch {
+        setResourceOptions([]);
+      } finally {
+        setResourceLoading(false);
+      }
+    },
+    [resourceType]
+  );
+
+  const buildSubjectString = () => {
+    let s = `${subjectType}:${subjectId}`;
+    if (subjectRelation) s += `#${subjectRelation}`;
+    return s;
+  };
+
+  const buildResourceString = () => `${resourceType}:${resourceId}`;
+
   const handleCheck = useCallback(async () => {
-    if (!subject || !permission || !resource) return;
+    if (!subjectId || !permission || !resourceId) return;
     setIsChecking(true);
+    const subject = buildSubjectString();
+    const resource = buildResourceString();
     try {
       const result = await checkPermission({ subject, permission, resource });
       setCurrentResult(result);
@@ -47,16 +130,27 @@ export default function PermissionTester() {
     } finally {
       setIsChecking(false);
     }
-  }, [subject, permission, resource]);
+  }, [subjectType, subjectId, subjectRelation, permission, resourceType, resourceId]);
 
-  const handleRerun = useCallback(
-    (entry: HistoryEntry) => {
-      setSubject(entry.subject);
-      setPermission(entry.permission);
-      setResource(entry.resource);
-    },
-    []
-  );
+  const handleRerun = useCallback((entry: HistoryEntry) => {
+    // Parse subject back into components
+    const [sType, rest] = entry.subject.split(":", 2);
+    if (rest?.includes("#")) {
+      const [sId, sRel] = rest.split("#", 2);
+      setSubjectType(sType);
+      setSubjectId(sId);
+      setSubjectRelation(sRel);
+    } else {
+      setSubjectType(sType);
+      setSubjectId(rest || "");
+      setSubjectRelation("");
+    }
+    setPermission(entry.permission);
+    // Parse resource
+    const [rType, rId] = entry.resource.split(":", 2);
+    setResourceType(rType);
+    setResourceId(rId || "");
+  }, []);
 
   return (
     <div className="flex h-full">
@@ -67,46 +161,110 @@ export default function PermissionTester() {
           Permission Check
         </div>
 
+        {/* Subject */}
         <div>
-          <label className="block text-xs text-[var(--color-text-muted)] mb-0.5">Subject</label>
+          <label className="block text-xs text-[var(--color-text-muted)] mb-0.5">Subject Type</label>
+          <select
+            value={subjectType}
+            onChange={(e) => {
+              setSubjectType(e.target.value);
+              setSubjectId("");
+              setSubjectOptions([]);
+            }}
+            className="w-full text-sm rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1"
+          >
+            {SUBJECT_TYPES.map((t) => (
+              <option key={t} value={t}>{t}</option>
+            ))}
+          </select>
+        </div>
+
+        <div>
+          <label className="block text-xs text-[var(--color-text-muted)] mb-0.5">Subject ID</label>
+          <SearchableDropdown
+            options={subjectOptions}
+            value={subjectId}
+            onChange={setSubjectId}
+            onSearch={handleSubjectSearch}
+            placeholder={`Search ${subjectType}s...`}
+            loading={subjectLoading}
+          />
+        </div>
+
+        <div>
+          <label className="block text-xs text-[var(--color-text-muted)] mb-0.5">
+            Subject Relation (optional)
+          </label>
           <input
             type="text"
-            value={subject}
-            onChange={(e) => setSubject(e.target.value)}
-            placeholder="user:alice or team:engineering#effective_member"
+            value={subjectRelation}
+            onChange={(e) => setSubjectRelation(e.target.value)}
+            placeholder="e.g., effective_member"
             className="w-full text-sm rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1"
           />
         </div>
 
+        {/* Permission */}
         <div>
           <label className="block text-xs text-[var(--color-text-muted)] mb-0.5">
             Permission
           </label>
-          <input
-            type="text"
-            value={permission}
-            onChange={(e) => setPermission(e.target.value)}
-            placeholder="push"
+          {availablePermissions.length > 0 ? (
+            <select
+              value={permission}
+              onChange={(e) => setPermission(e.target.value)}
+              className="w-full text-sm rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1"
+            >
+              <option value="">Select permission...</option>
+              {availablePermissions.map((p) => (
+                <option key={p} value={p}>{p}</option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="text"
+              value={permission}
+              onChange={(e) => setPermission(e.target.value)}
+              placeholder="push"
+              className="w-full text-sm rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1"
+            />
+          )}
+        </div>
+
+        {/* Resource */}
+        <div>
+          <label className="block text-xs text-[var(--color-text-muted)] mb-0.5">Resource Type</label>
+          <select
+            value={resourceType}
+            onChange={(e) => {
+              setResourceType(e.target.value);
+              setResourceId("");
+              setResourceOptions([]);
+              setPermission("");
+            }}
             className="w-full text-sm rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1"
-          />
+          >
+            {RESOURCE_TYPES.map((t) => (
+              <option key={t} value={t}>{t}</option>
+            ))}
+          </select>
         </div>
 
         <div>
-          <label className="block text-xs text-[var(--color-text-muted)] mb-0.5">
-            Resource
-          </label>
-          <input
-            type="text"
-            value={resource}
-            onChange={(e) => setResource(e.target.value)}
-            placeholder="repository:backend-api"
-            className="w-full text-sm rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1"
+          <label className="block text-xs text-[var(--color-text-muted)] mb-0.5">Resource ID</label>
+          <SearchableDropdown
+            options={resourceOptions}
+            value={resourceId}
+            onChange={setResourceId}
+            onSearch={handleResourceSearch}
+            placeholder={`Search ${resourceType}s...`}
+            loading={resourceLoading}
           />
         </div>
 
         <button
           onClick={handleCheck}
-          disabled={isChecking || !subject || !permission || !resource}
+          disabled={isChecking || !subjectId || !permission || !resourceId}
           className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 mt-1"
         >
           {isChecking ? (

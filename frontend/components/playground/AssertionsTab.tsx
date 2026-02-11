@@ -4,9 +4,10 @@ import { useState, useCallback } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { swrFetcher } from "@/lib/api-client";
-import { deleteAssertion, runValidation } from "@/lib/playground-api";
+import { deleteAssertion, runValidation, runSingleAssertion } from "@/lib/playground-api";
 import AssertionList from "./AssertionList";
 import AddAssertionModal from "./AddAssertionModal";
+import EditAssertionModal from "./EditAssertionModal";
 import ValidationRunner from "./ValidationRunner";
 import type { AssertionResponse, ValidationResultResponse } from "@/types/playground";
 import { PlusIcon, PlayIcon } from "@heroicons/react/24/outline";
@@ -18,6 +19,7 @@ export default function AssertionsTab() {
   );
 
   const [showAddModal, setShowAddModal] = useState(false);
+  const [editingAssertion, setEditingAssertion] = useState<AssertionResponse | null>(null);
   const [validationResult, setValidationResult] = useState<ValidationResultResponse | null>(null);
   const [isRunning, setIsRunning] = useState(false);
 
@@ -41,6 +43,12 @@ export default function AssertionsTab() {
     toast.success("Assertion created");
   }, [mutate]);
 
+  const handleUpdated = useCallback(async () => {
+    await mutate();
+    setEditingAssertion(null);
+    toast.success("Assertion updated");
+  }, [mutate]);
+
   const handleRunAll = useCallback(async () => {
     setIsRunning(true);
     try {
@@ -56,6 +64,16 @@ export default function AssertionsTab() {
     } finally {
       setIsRunning(false);
     }
+  }, []);
+
+  const handleRunSingle = useCallback(async (id: string) => {
+    const result = await runSingleAssertion(id);
+    if (result.passed) {
+      toast.success("Assertion passed");
+    } else {
+      toast.error("Assertion failed");
+    }
+    return result;
   }, []);
 
   return (
@@ -102,6 +120,8 @@ export default function AssertionsTab() {
             assertions={assertions}
             validationResult={validationResult}
             onDelete={handleDelete}
+            onEdit={setEditingAssertion}
+            onRunSingle={handleRunSingle}
           />
         ) : (
           <div className="flex flex-col items-center justify-center py-12 text-center">
@@ -115,6 +135,14 @@ export default function AssertionsTab() {
 
       {showAddModal && (
         <AddAssertionModal onCreated={handleCreated} onClose={() => setShowAddModal(false)} />
+      )}
+
+      {editingAssertion && (
+        <EditAssertionModal
+          assertion={editingAssertion}
+          onUpdated={handleUpdated}
+          onClose={() => setEditingAssertion(null)}
+        />
       )}
     </div>
   );

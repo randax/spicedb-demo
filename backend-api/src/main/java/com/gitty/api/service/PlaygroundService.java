@@ -5,18 +5,20 @@ import com.gitty.api.dto.playground.*;
 import com.gitty.api.dto.user.UserResponse;
 import com.gitty.api.entity.PlaygroundAssertion;
 import com.gitty.api.entity.User;
-import com.gitty.api.repository.PlaygroundAssertionRepository;
-import com.gitty.api.repository.SchemaVersionRepository;
+import com.gitty.api.repository.*;
 import com.gitty.api.spicedb.model.AuthorizationDecision;
 import com.gitty.api.spicedb.model.SpiceDBRelationship;
 import com.gitty.api.spicedb.service.AuthorizationService;
 import com.gitty.api.spicedb.service.RelationshipWriter;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Service
@@ -30,6 +32,10 @@ public class PlaygroundService {
     private final PlaygroundAssertionRepository assertionRepository;
     private final SchemaVersionRepository schemaVersionRepository;
     private final PermissionsServiceGrpc.PermissionsServiceBlockingStub permissionsStub;
+    private final UserRepository userRepository;
+    private final OrganizationRepository organizationRepository;
+    private final TeamRepository teamRepository;
+    private final RepositoryRepository repositoryRepository;
 
     public PlaygroundService(
             SchemaServiceGrpc.SchemaServiceBlockingStub schemaStub,
@@ -37,13 +43,21 @@ public class PlaygroundService {
             AuthorizationService authorizationService,
             PlaygroundAssertionRepository assertionRepository,
             SchemaVersionRepository schemaVersionRepository,
-            PermissionsServiceGrpc.PermissionsServiceBlockingStub permissionsStub) {
+            PermissionsServiceGrpc.PermissionsServiceBlockingStub permissionsStub,
+            UserRepository userRepository,
+            OrganizationRepository organizationRepository,
+            TeamRepository teamRepository,
+            RepositoryRepository repositoryRepository) {
         this.schemaStub = schemaStub;
         this.relationshipWriter = relationshipWriter;
         this.authorizationService = authorizationService;
         this.assertionRepository = assertionRepository;
         this.schemaVersionRepository = schemaVersionRepository;
         this.permissionsStub = permissionsStub;
+        this.userRepository = userRepository;
+        this.organizationRepository = organizationRepository;
+        this.teamRepository = teamRepository;
+        this.repositoryRepository = repositoryRepository;
     }
 
     // --- Schema Management ---
@@ -276,8 +290,8 @@ public class PlaygroundService {
 
     // --- Relationship Management ---
 
-    public List<RelationshipResponse> listRelationships(String resourceType, int page, int size) {
-        log.debug("Listing relationships for type: {}, page: {}, size: {}", resourceType, page, size);
+    public PaginatedRelationshipsResponse listRelationships(String resourceType, String searchText, int page, int size) {
+        log.debug("Listing relationships for type: {}, search: {}, page: {}, size: {}", resourceType, searchText, page, size);
 
         List<SpiceDBRelationship> allRelationships = new ArrayList<>();
 
@@ -314,16 +328,33 @@ public class PlaygroundService {
             }
         }
 
+        // Text search filter
+        if (searchText != null && !searchText.isBlank()) {
+            String lowerSearch = searchText.toLowerCase();
+            allRelationships = allRelationships.stream()
+                    .filter(rel -> rel.getResourceType().toLowerCase().contains(lowerSearch)
+                            || rel.getResourceId().toLowerCase().contains(lowerSearch)
+                            || rel.getRelation().toLowerCase().contains(lowerSearch)
+                            || rel.getSubjectType().toLowerCase().contains(lowerSearch)
+                            || rel.getSubjectId().toLowerCase().contains(lowerSearch)
+                            || (rel.getSubjectRelation() != null && rel.getSubjectRelation().toLowerCase().contains(lowerSearch)))
+                    .collect(Collectors.toList());
+        }
+
+        int total = allRelationships.size();
+
         // Pagination
         int start = page * size;
         int end = Math.min(start + size, allRelationships.size());
         if (start >= allRelationships.size()) {
-            return List.of();
+            return new PaginatedRelationshipsResponse(List.of(), total, page, size);
         }
 
-        return allRelationships.subList(start, end).stream()
+        List<RelationshipResponse> items = allRelationships.subList(start, end).stream()
                 .map(this::toRelationshipResponse)
                 .collect(Collectors.toList());
+
+        return new PaginatedRelationshipsResponse(items, total, page, size);
     }
 
     public RelationshipResponse createRelationship(CreateRelationshipRequest request) {
@@ -464,6 +495,151 @@ public class PlaygroundService {
         }
 
         return new ValidationResultResponse(assertions.size(), passed, failed, results);
+    }
+
+    // --- Entity Search ---
+
+    public List<EntityOption> searchUsers(String query) {
+        if (query == null || query.isBlank()) {
+            return userRepository.findAll(PageRequest.of(0, 20)).stream()
+                    .map(u -> new EntityOption(u.getUsername(), u.getUsername() + (u.getEmail() != null ? " (" + u.getEmail() + ")" : "")))
+                    .collect(Collectors.toList());
+        }
+        return userRepository.findByUsernameContainingIgnoreCaseOrEmailContainingIgnoreCase(query, query, PageRequest.of(0, 20)).stream()
+                .map(u -> new EntityOption(u.getUsername(), u.getUsername() + (u.getEmail() != null ? " (" + u.getEmail() + ")" : "")))
+                .collect(Collectors.toList());
+    }
+
+    public List<EntityOption> searchOrganizations(String query) {
+        if (query == null || query.isBlank()) {
+            return organizationRepository.findAll(PageRequest.of(0, 20)).stream()
+                    .map(o -> new EntityOption(o.getName(), o.getDisplayName() != null ? o.getName() + " (" + o.getDisplayName() + ")" : o.getName()))
+                    .collect(Collectors.toList());
+        }
+        return organizationRepository.findByNameContainingIgnoreCase(query, PageRequest.of(0, 20)).stream()
+                .map(o -> new EntityOption(o.getName(), o.getDisplayName() != null ? o.getName() + " (" + o.getDisplayName() + ")" : o.getName()))
+                .collect(Collectors.toList());
+    }
+
+    public List<EntityOption> searchTeams(String query) {
+        if (query == null || query.isBlank()) {
+            return teamRepository.findAll(PageRequest.of(0, 20)).stream()
+                    .map(t -> new EntityOption(t.getName(), t.getName()))
+                    .collect(Collectors.toList());
+        }
+        return teamRepository.findByNameContainingIgnoreCase(query, PageRequest.of(0, 20)).stream()
+                .map(t -> new EntityOption(t.getName(), t.getName()))
+                .collect(Collectors.toList());
+    }
+
+    public List<EntityOption> searchRepositories(String query) {
+        if (query == null || query.isBlank()) {
+            return repositoryRepository.findAll(PageRequest.of(0, 20)).stream()
+                    .map(r -> new EntityOption(r.getName(), r.getName()))
+                    .collect(Collectors.toList());
+        }
+        return repositoryRepository.findByNameContainingIgnoreCase(query, PageRequest.of(0, 20)).stream()
+                .map(r -> new EntityOption(r.getName(), r.getName()))
+                .collect(Collectors.toList());
+    }
+
+    // --- Schema Permission Parsing ---
+
+    public List<String> getPermissionsForResourceType(String resourceType) {
+        log.debug("Getting permissions for resource type: {}", resourceType);
+        try {
+            ReadSchemaRequest request = ReadSchemaRequest.newBuilder().build();
+            ReadSchemaResponse response = schemaStub.readSchema(request);
+            String schemaText = response.getSchemaText();
+
+            return parsePermissionsFromSchema(schemaText, resourceType);
+        } catch (Exception e) {
+            log.error("Failed to get permissions for type {}: {}", resourceType, e.getMessage(), e);
+            return List.of();
+        }
+    }
+
+    private List<String> parsePermissionsFromSchema(String schemaText, String resourceType) {
+        List<String> permissions = new ArrayList<>();
+        String[] lines = schemaText.split("\n");
+        boolean inTargetDefinition = false;
+        int braceDepth = 0;
+
+        for (String line : lines) {
+            String trimmed = line.trim();
+
+            if (trimmed.startsWith("definition " + resourceType)) {
+                inTargetDefinition = true;
+                braceDepth = 0;
+                for (char c : trimmed.toCharArray()) {
+                    if (c == '{') braceDepth++;
+                    if (c == '}') braceDepth--;
+                }
+                continue;
+            }
+
+            if (inTargetDefinition) {
+                for (char c : trimmed.toCharArray()) {
+                    if (c == '{') braceDepth++;
+                    if (c == '}') braceDepth--;
+                }
+
+                if (trimmed.startsWith("permission ")) {
+                    Matcher matcher = Pattern.compile("permission\\s+([a-z_][a-z0-9_]*)").matcher(trimmed);
+                    if (matcher.find()) {
+                        permissions.add(matcher.group(1));
+                    }
+                }
+
+                if (braceDepth <= 0) {
+                    inTargetDefinition = false;
+                }
+            }
+        }
+
+        return permissions;
+    }
+
+    // --- Assertion Update & Run-Single ---
+
+    public AssertionResponse updateAssertion(UUID assertionId, UpdateAssertionRequest request) {
+        log.info("Updating assertion {}: {} {} can {} {}", assertionId, request.assertionType(),
+                request.subject(), request.permission(), request.resource());
+
+        PlaygroundAssertion assertion = assertionRepository.findById(assertionId)
+                .orElseThrow(() -> new IllegalArgumentException("Assertion not found: " + assertionId));
+
+        assertion.setAssertionType(request.assertionType());
+        assertion.setSubject(request.subject());
+        assertion.setPermission(request.permission());
+        assertion.setResource(request.resource());
+        assertion.setDescription(request.description());
+
+        assertion = assertionRepository.save(assertion);
+        return toAssertionResponse(assertion);
+    }
+
+    public AssertionResult runSingleAssertion(UUID assertionId) {
+        log.info("Running single assertion: {}", assertionId);
+
+        PlaygroundAssertion assertion = assertionRepository.findById(assertionId)
+                .orElseThrow(() -> new IllegalArgumentException("Assertion not found: " + assertionId));
+
+        PermissionCheckRequest checkRequest = new PermissionCheckRequest(
+                assertion.getSubject(), assertion.getPermission(), assertion.getResource());
+        PermissionCheckResponse checkResponse = checkPermission(checkRequest);
+
+        boolean expectedResult = "assertTrue".equals(assertion.getAssertionType());
+        boolean actualResult = checkResponse.allowed();
+        boolean assertionPassed = expectedResult == actualResult;
+
+        return new AssertionResult(
+                toAssertionResponse(assertion),
+                assertionPassed,
+                actualResult,
+                expectedResult,
+                checkResponse.reason()
+        );
     }
 
     // --- Export/Import ---
