@@ -19,7 +19,6 @@ public class SpiceDBConfig {
 
     private String endpoint;
     private String presharedKey;
-    private String schemaFile;
 
     @Bean
     public ManagedChannel spiceDBChannel() {
@@ -68,11 +67,4 @@ public class SpiceDBConfig {
         this.presharedKey = presharedKey;
     }
 
-    public String getSchemaFile() {
-        return schemaFile;
-    }
-
-    public void setSchemaFile(String schemaFile) {
-        this.schemaFile = schemaFile;
-    }
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import Modal from "@/components/ui/Modal";
 import RelationshipGraph from "./RelationshipGraph";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
@@ -53,11 +54,22 @@ export default function RelationshipGraphModal({
       ) : error ? (
         <div className="text-center py-8 text-sm text-danger-600">{error}</div>
       ) : data ? (
-        <RelationshipGraph
-          nodes={data.nodes}
-          edges={data.edges}
-          highlightUserId={highlightedUserId}
-        />
+        <>
+          <RelationshipGraph
+            nodes={data.nodes}
+            edges={data.edges}
+            highlightUserId={highlightedUserId}
+          />
+          <div className="mt-4 flex justify-end">
+            <Link
+              href={`/playground?tab=relationships&resourceType=${resourceType}`}
+              className="text-xs px-3 py-1.5 rounded-md border border-[var(--color-border)] hover:bg-[var(--color-surface)] transition-colors"
+              onClick={onClose}
+            >
+              Explore in Playground
+            </Link>
+          </div>
+        </>
       ) : null}
     </Modal>
   );

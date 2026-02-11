@@ -25,6 +25,20 @@ public interface AuthorizationService {
     AuthorizationDecision check(String userId, String permission, String resourceType, String resourceId);
 
     /**
+     * Check if a subject of any type has a specific permission on a resource.
+     *
+     * @param subjectType     the type of the subject (e.g., "user", "team")
+     * @param subjectId       the ID of the subject
+     * @param subjectRelation optional relation on the subject (e.g., "member"), may be null
+     * @param permission      the permission to check
+     * @param resourceType    the type of the resource
+     * @param resourceId      the ID of the resource
+     * @return an AuthorizationDecision containing the result, reason, and timing
+     */
+    AuthorizationDecision check(String subjectType, String subjectId, String subjectRelation,
+                                String permission, String resourceType, String resourceId);
+
+    /**
      * Bulk-check a user's permission across multiple resources of the same type.
      *
      * @param userId       the ID of the user to check

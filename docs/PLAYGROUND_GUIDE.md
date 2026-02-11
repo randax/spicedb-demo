@@ -1,0 +1,140 @@
+# SpiceDB Playground Guide
+
+The SpiceDB Playground is an interactive tool for exploring and modifying authorization policies in Gitty. It provides a full-featured environment for schema editing, relationship management, permission testing, and version control.
+
+## Accessing the Playground
+
+Navigate to **Playground** in the main navigation bar, or visit `/playground` directly.
+
+## Features
+
+### Schema Editor
+
+The Schema Editor uses Monaco (the VS Code editor) with custom SpiceDB syntax highlighting.
+
+**Key Actions:**
+- **Apply Schema**: Writes the schema to SpiceDB (validates first)
+- **Validate**: Checks the schema for errors without applying
+- **Save Version**: Saves the current schema as a named version
+- **Diff**: Shows differences between the editor content and the currently applied schema
+
+**Keyboard Shortcuts:**
+- The editor supports standard Monaco shortcuts (Ctrl+Z for undo, Ctrl+F for find, etc.)
+
+**Auto-Save:** The editor automatically saves drafts to localStorage every 5 seconds.
+
+### Relationship Explorer
+
+Browse, create, and delete SpiceDB relationships.
+
+**Filtering:**
+- Filter by resource type (organization, team, repository, pull_request, branch)
+- Pagination with 50 items per page
+
+**Creating Relationships:**
+- Click "Add Relationship" to open the creation form
+- Select resource type, ID, relation, subject type, and subject ID
+- Optional: specify a subject relation (e.g., `effective_member` for team subjects)
+
+**Deleting Relationships:**
+- Click the trash icon on any relationship row
+- Confirm the deletion in the dialog
+
+### Permission Tester
+
+Test permission checks interactively against the running SpiceDB instance.
+
+**Usage:**
+1. Enter a subject (e.g., `user:alice`)
+2. Enter a permission (e.g., `push`)
+3. Enter a resource (e.g., `repository:backend-api`)
+4. Click "Check Permission"
+
+**Results:**
+- **ALLOWED** (green): The subject has the specified permission on the resource
+- **DENIED** (red): No permission path was found
+
+**History:**
+- Recent checks are shown in the history panel
+- Click any history entry to re-run the same check
+
+### Assertions
+
+Define expected permission outcomes and validate them in bulk.
+
+**Creating Assertions:**
+- Choose `assertTrue` (expect ALLOWED) or `assertFalse` (expect DENIED)
+- Specify subject, permission, and resource
+- Add an optional description
+
+**Running Validation:**
+- Click "Run All" to execute all assertions
+- Results show pass/fail status with expected vs actual outcomes
+- Failed assertions highlight the discrepancy
+
+### Version History
+
+Track schema changes with versioning, diff comparison, and rollback.
+
+**Saving Versions:**
+- Click "Save Current Version" and provide a name and description
+- Version numbers are auto-incremented (v1.0.0, v1.1.0, v1.2.0, ...)
+
+**Comparing Versions:**
+- Click "Diff" on any version to compare it with the previous version
+- Diff view shows additions (green) and removals (red)
+
+**Rolling Back:**
+- Click "Rollback" on any non-current version
+- Confirm the rollback (a new version is created, history is preserved)
+
+### Import/Export
+
+Export and import the full workspace as YAML.
+
+**Export:**
+- Click "Generate Export" to create a YAML representation
+- Click "Download YAML" to save as a file
+- Includes: schema, relationships, and assertions
+
+**Import:**
+- Upload a YAML file or paste content directly
+- Use the individual playground features to apply imported data
+
+## Common Tasks
+
+### Testing a New Permission
+
+1. Open the Schema Editor
+2. Add a new permission to a definition
+3. Click "Validate" to check for errors
+4. Click "Apply Schema" to push to SpiceDB
+5. Open the Permission Tester
+6. Test the new permission with a subject and resource
+7. Create an assertion to codify the expected behavior
+
+### Debugging Access Issues
+
+1. Open the Permission Tester
+2. Enter the subject, permission, and resource from the failing check
+3. Review the result and reason
+4. Switch to the Relationships tab to verify the relationships exist
+5. Check if the schema defines the expected permission path
+
+### Modifying the Authorization Model
+
+1. Save the current schema as a version (for rollback safety)
+2. Make changes in the Schema Editor
+3. Validate and apply
+4. Run existing assertions to check for regressions
+5. If something breaks, rollback to the saved version
+
+## Troubleshooting
+
+**Schema validation fails silently:** The validation tries to write the schema to SpiceDB. If SpiceDB is unreachable, the error will be displayed in the validation panel.
+
+**Relationships not appearing:** Ensure the resource type filter is set correctly or set to "All Types".
+
+**Permission check returns unexpected results:** Check that the schema has been applied (look at the version indicator in the Schema Editor toolbar).
+
+**Version save fails:** Ensure the schema has been applied to SpiceDB first. The save version feature captures the currently applied schema.

@@ -245,11 +245,48 @@ Clear error message explaining why access was denied, with SpiceDB check details
 
 ---
 
+## Scenario 7: Exploring SpiceDB with the Playground
+
+**Demonstrates**: Interactive schema editing, permission testing, relationship visualization
+
+### Setup
+Navigate to the **Playground** from the main navigation bar.
+
+### Steps
+1. Open the **Schema** tab — show the Monaco editor with SpiceDB syntax highlighting
+2. Make a small change (e.g., add a new permission) and click **Validate** to check for errors
+3. Click **Apply Schema** to push the change to SpiceDB in real-time
+4. Switch to the **Relationships** tab — browse all SpiceDB relationships with filtering
+5. Click **Add Relationship** to create a new relationship and see it appear in the list
+6. Open the **Permission Tester** panel at the bottom — enter `user:alice`, `push`, `repository:backend-api`
+7. Click **Check Permission** and observe the ALLOWED/DENIED result with reasoning
+8. Switch to the **Assertions** tab — create assertions like "alice CAN push backend-api"
+9. Click **Run All** to validate all assertions at once
+10. Switch to the **Versions** tab — show the version history and diff between versions
+
+### Expected Outcome
+The Playground provides a complete interactive environment for exploring and modifying SpiceDB policies.
+
+### SpiceDB Concepts
+- **Schema validation**: Changes are validated against SpiceDB before applying
+- **Real-time testing**: Permission checks are executed live against the running SpiceDB instance
+- **Assertions**: Define expected outcomes to verify your authorization model
+- **Versioning**: Track schema evolution with rollback support
+
+### Talking Points
+- "The Playground lets you experiment with authorization policies without writing code."
+- "Permission testing gives you instant feedback on whether your schema works as expected."
+- "Assertions act as a test suite for your authorization model."
+- "Schema versioning provides an audit trail of all changes to your permission model."
+
+---
+
 ## Tips for Presenters
 
 - **Start with the interactive tour** — it provides a natural narrative arc
 - **Use the debug panel liberally** — it's the key differentiator from traditional auth demos
-- **Show the SpiceDB schema** — open `schema.zed` to explain the permission model
+- **Show the SpiceDB schema** — use the Playground's Schema Editor to explain the permission model
 - **Contrast with RBAC** — highlight how team nesting and computed permissions surpass static role assignments
 - **Keep scenarios focused** — each scenario demonstrates 1-2 key concepts
 - **Encourage questions** — the demo is designed to answer "but what if..." scenarios
+- **Use the Playground** — let the audience interact with permissions in real-time

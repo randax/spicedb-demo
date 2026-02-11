@@ -1,0 +1,131 @@
+import { clientApi } from "@/lib/api-client";
+import type {
+  SchemaResponse,
+  SchemaValidationResponse,
+  RelationshipResponse,
+  CreateRelationshipRequest,
+  PermissionCheckRequest,
+  PermissionCheckResponse,
+  AssertionResponse,
+  CreateAssertionRequest,
+  ValidationResultResponse,
+  SchemaVersionResponse,
+  SaveSchemaVersionRequest,
+} from "@/types/playground";
+
+export async function getSchema(): Promise<SchemaResponse> {
+  const res = await clientApi.get<SchemaResponse>("/playground/schema");
+  return res.data;
+}
+
+export async function applySchema(schemaContent: string): Promise<SchemaResponse> {
+  const res = await clientApi.post<SchemaResponse>("/playground/schema", { schemaContent });
+  return res.data;
+}
+
+export async function validateSchema(schemaContent: string): Promise<SchemaValidationResponse> {
+  const res = await clientApi.post<SchemaValidationResponse>("/playground/schema/validate", {
+    schemaContent,
+  });
+  return res.data;
+}
+
+export async function listRelationships(
+  resourceType?: string,
+  page: number = 0,
+  size: number = 50
+): Promise<RelationshipResponse[]> {
+  const params = new URLSearchParams();
+  if (resourceType) params.set("resourceType", resourceType);
+  params.set("page", String(page));
+  params.set("size", String(size));
+  const res = await clientApi.get<RelationshipResponse[]>(
+    `/playground/relationships?${params.toString()}`
+  );
+  return res.data;
+}
+
+export async function createRelationship(
+  request: CreateRelationshipRequest
+): Promise<RelationshipResponse> {
+  const res = await clientApi.post<RelationshipResponse>("/playground/relationships", request);
+  return res.data;
+}
+
+export async function deleteRelationship(id: string): Promise<void> {
+  await clientApi.delete(`/playground/relationships/${encodeURIComponent(id)}`);
+}
+
+export async function checkPermission(
+  request: PermissionCheckRequest
+): Promise<PermissionCheckResponse> {
+  const res = await clientApi.post<PermissionCheckResponse>("/playground/check", request);
+  return res.data;
+}
+
+export async function listAssertions(): Promise<AssertionResponse[]> {
+  const res = await clientApi.get<AssertionResponse[]>("/playground/assertions");
+  return res.data;
+}
+
+export async function createAssertion(
+  request: CreateAssertionRequest
+): Promise<AssertionResponse> {
+  const res = await clientApi.post<AssertionResponse>("/playground/assertions", request);
+  return res.data;
+}
+
+export async function deleteAssertion(id: string): Promise<void> {
+  await clientApi.delete(`/playground/assertions/${id}`);
+}
+
+export async function runValidation(): Promise<ValidationResultResponse> {
+  const res = await clientApi.post<ValidationResultResponse>(
+    "/playground/assertions/validate",
+    {}
+  );
+  return res.data;
+}
+
+export async function listVersions(): Promise<SchemaVersionResponse[]> {
+  const res = await clientApi.get<SchemaVersionResponse[]>("/playground/schema/versions");
+  return res.data;
+}
+
+export async function saveVersion(
+  request: SaveSchemaVersionRequest
+): Promise<SchemaVersionResponse> {
+  const res = await clientApi.post<SchemaVersionResponse>(
+    "/playground/schema/versions",
+    request
+  );
+  return res.data;
+}
+
+export async function rollbackVersion(versionId: string): Promise<SchemaVersionResponse> {
+  const res = await clientApi.post<SchemaVersionResponse>(
+    `/playground/schema/rollback/${versionId}`,
+    {}
+  );
+  return res.data;
+}
+
+export async function compareVersions(
+  version1: string,
+  version2: string
+): Promise<{ diff: string[] }> {
+  const res = await clientApi.get<{ diff: string[] }>(
+    `/playground/schema/versions/compare?version1=${version1}&version2=${version2}`
+  );
+  return res.data;
+}
+
+export async function exportWorkspace(): Promise<string> {
+  const res = await clientApi.post<string>("/playground/export", {});
+  return res.data;
+}
+
+export async function importWorkspace(yamlContent: string): Promise<{ message: string }> {
+  const res = await clientApi.post<{ message: string }>("/playground/import", yamlContent);
+  return res.data;
+}

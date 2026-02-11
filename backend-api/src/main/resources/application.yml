@@ -53,7 +53,6 @@ management:
 spicedb:
   endpoint: ${SPICEDB_ENDPOINT:localhost:50051}
   preshared-key: ${SPICEDB_PRESHARED_KEY:dev_spicedb_key}
-  schema-file: classpath:schema.zed
 
 gitty:
   cors:

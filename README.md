@@ -38,7 +38,7 @@ graph TB
 
 ## SpiceDB Authorization Patterns
 
-The demo showcases these key authorization patterns (defined in `backend-api/src/main/resources/schema.zed`):
+The demo showcases these key authorization patterns (managed via the SpiceDB Playground at `/playground`):
 
 ### Hierarchical Permissions (Team Nesting)
 ```
@@ -176,6 +176,7 @@ See [DEMO_SCRIPT.md](DEMO_SCRIPT.md) for detailed step-by-step presentation scen
 4. **Code Owners**: File-based authorization with CODEOWNERS
 5. **Git Operations**: Git protocol authorization with PATs
 6. **Permission Denied**: Authorization failures and debugging
+7. **SpiceDB Playground**: Interactive schema editing, permission testing, and relationship exploration
 
 ## Project Structure
 
@@ -184,8 +185,7 @@ spicedb-demo/
 ├── backend-api/          # Spring Boot REST API service
 │   ├── src/
 │   │   └── main/resources/
-│   │       ├── schema.zed              # SpiceDB schema
-│   │       └── db/migration/           # Flyway migrations (incl. V3 seed data)
+│   │       └── db/migration/           # Flyway migrations (incl. V3 seed data, V4 playground)
 │   ├── pom.xml
 │   └── Dockerfile
 ├── backend-git/          # Spring Boot Git protocol server
@@ -263,6 +263,19 @@ Source code changes are automatically detected in development:
 - **Frontend**: Next.js dev server with fast refresh enabled via volume mounts
 
 Note: Dependency changes (pom.xml, package.json) require a rebuild with `docker-compose up --build`.
+
+## SpiceDB Playground
+
+The SpiceDB Playground (`/playground`) provides an interactive environment for exploring and modifying the authorization schema:
+
+- **Schema Editor**: Monaco-based editor with SpiceDB syntax highlighting for editing the authorization schema in real-time
+- **Relationship Explorer**: Browse, create, and delete SpiceDB relationships with filtering and pagination
+- **Permission Tester**: Test permission checks interactively with detailed results and history
+- **Assertions**: Define expected permission outcomes and validate them in bulk
+- **Version History**: Track schema changes with versioning, diff comparison, and rollback support
+- **Import/Export**: Export the full workspace (schema, relationships, assertions) as YAML
+
+The schema is managed via the database (seeded in V4 migration) and loaded by both backend services on startup. Changes made in the Playground are applied directly to SpiceDB.
 
 ## Troubleshooting
 

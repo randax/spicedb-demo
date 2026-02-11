@@ -1,6 +1,7 @@
 "use client";
 
-import { XMarkIcon, TrashIcon } from "@heroicons/react/24/outline";
+import Link from "next/link";
+import { XMarkIcon, TrashIcon, PencilIcon } from "@heroicons/react/24/outline";
 import { useDebug } from "@/lib/debug-context";
 import { cn } from "@/lib/styles";
 import Badge from "@/components/ui/Badge";
@@ -21,6 +22,14 @@ export default function DebugPanel() {
           </Badge>
         </div>
         <div className="flex items-center gap-1">
+          <Link
+            href="/playground"
+            className="text-xs px-2 py-1 rounded border border-[var(--color-border)] hover:bg-neutral-100 flex items-center gap-1"
+            title="Open SpiceDB Playground"
+          >
+            <PencilIcon className="h-3 w-3" />
+            Edit Schema
+          </Link>
           <button
             onClick={toggleDebug}
             className="text-xs px-2 py-1 rounded border border-[var(--color-border)] hover:bg-neutral-100"

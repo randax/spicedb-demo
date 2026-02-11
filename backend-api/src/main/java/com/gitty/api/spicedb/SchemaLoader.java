@@ -3,16 +3,14 @@ package com.gitty.api.spicedb;
 import com.authzed.api.v1.SchemaServiceGrpc;
 import com.authzed.api.v1.WriteSchemaRequest;
 import com.authzed.api.v1.WriteSchemaResponse;
+import com.gitty.api.entity.SchemaVersion;
+import com.gitty.api.repository.SchemaVersionRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.ResourceLoader;
 import org.springframework.stereotype.Component;
 
-import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.HexFormat;
@@ -23,37 +21,35 @@ public class SchemaLoader implements ApplicationRunner {
     private static final Logger log = LoggerFactory.getLogger(SchemaLoader.class);
 
     private final SchemaServiceGrpc.SchemaServiceBlockingStub schemaStub;
-    private final ResourceLoader resourceLoader;
-    private final String schemaFile;
+    private final SchemaVersionRepository schemaVersionRepository;
 
     public SchemaLoader(SchemaServiceGrpc.SchemaServiceBlockingStub schemaStub,
-                        ResourceLoader resourceLoader,
-                        @Value("${spicedb.schema-file}") String schemaFile) {
+                        SchemaVersionRepository schemaVersionRepository) {
         this.schemaStub = schemaStub;
-        this.resourceLoader = resourceLoader;
-        this.schemaFile = schemaFile;
+        this.schemaVersionRepository = schemaVersionRepository;
     }
 
     @Override
     public void run(ApplicationArguments args) {
-        log.info("Loading SpiceDB schema from {}", schemaFile);
+        log.info("Loading SpiceDB schema from database");
 
         try {
-            Resource resource = resourceLoader.getResource(schemaFile);
-            if (!resource.exists()) {
-                throw new IOException("Schema file not found: " + schemaFile);
-            }
+            SchemaVersion currentVersion = schemaVersionRepository.findByIsCurrent(true)
+                    .orElseThrow(() -> new RuntimeException(
+                            "No current schema version found in database. Schema must be seeded via migration."));
 
-            String schemaContent = resource.getContentAsString(StandardCharsets.UTF_8);
+            String schemaContent = currentVersion.getSchemaContent();
             String schemaHash = computeHash(schemaContent);
-            log.info("Schema file loaded ({} bytes, hash: {})", schemaContent.length(), schemaHash);
+            log.info("Schema version {} loaded ({} bytes, hash: {})",
+                    currentVersion.getVersionNumber(), schemaContent.length(), schemaHash);
 
             WriteSchemaRequest request = WriteSchemaRequest.newBuilder()
                     .setSchema(schemaContent)
                     .build();
 
             WriteSchemaResponse response = schemaStub.writeSchema(request);
-            log.info("SpiceDB schema loaded successfully (hash: {})", schemaHash);
+            log.info("SpiceDB schema loaded successfully (version: {}, hash: {})",
+                    currentVersion.getVersionNumber(), schemaHash);
 
         } catch (Exception e) {
             log.error("Failed to load SpiceDB schema: {}", e.getMessage(), e);

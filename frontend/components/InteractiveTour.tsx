@@ -62,6 +62,14 @@ const TOUR_STEPS: Step[] = [
       "It shows the relationships evaluated, the permission path, and the final decision.",
     disableBeacon: true,
   },
+  {
+    target: '[href="/playground"]',
+    title: "SpiceDB Playground",
+    content:
+      "Explore and modify the SpiceDB schema, test permissions, and manage relationships in real-time. " +
+      "Use the Playground to experiment with authorization policies interactively.",
+    disableBeacon: true,
+  },
 ];
 
 export function InteractiveTour() {

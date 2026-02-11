@@ -12,6 +12,7 @@ import {
   FolderIcon,
   CodeBracketIcon,
   BellIcon,
+  BeakerIcon,
 } from "@heroicons/react/24/outline";
 import { cn } from "@/lib/styles";
 import Avatar from "@/components/ui/Avatar";
@@ -23,6 +24,7 @@ import { useTour } from "@/components/TourProvider";
 const navLinks = [
   { href: "/dashboard", label: "Dashboard", icon: HomeIcon },
   { href: "/orgs", label: "Organizations", icon: BuildingOfficeIcon },
+  { href: "/playground", label: "Playground", icon: BeakerIcon },
 ];
 
 export default function Navigation() {
