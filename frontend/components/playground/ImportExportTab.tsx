@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import toast from "react-hot-toast";
 import { exportWorkspace, importWorkspace } from "@/lib/playground-api";
 import type { ImportResult } from "@/lib/playground-api";
@@ -18,6 +18,37 @@ export default function ImportExportTab() {
   const [isImporting, setIsImporting] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [importResult, setImportResult] = useState<ImportResult | null>(null);
+
+  const previewCounts = useMemo(() => {
+    if (!importContent.trim()) return null;
+    const lines = importContent.split("\n");
+    let hasSchema = false;
+    let relCount = 0;
+    let assertCount = 0;
+    let inRelationships = false;
+    let inAssertions = false;
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (trimmed.startsWith("schema:")) {
+        hasSchema = true;
+        inRelationships = false;
+        inAssertions = false;
+      }
+      if (trimmed === "relationships:") {
+        inRelationships = true;
+        inAssertions = false;
+      }
+      if (trimmed === "assertions:") {
+        inAssertions = true;
+        inRelationships = false;
+      }
+      if (inRelationships && trimmed.startsWith("- resource:")) relCount++;
+      if (inAssertions && trimmed.startsWith("- subject:")) assertCount++;
+    }
+
+    return { schema: hasSchema ? 1 : 0, relationships: relCount, assertions: assertCount };
+  }, [importContent]);
 
   const handleExport = useCallback(async () => {
     setIsExporting(true);
@@ -179,7 +210,9 @@ export default function ImportExportTab() {
                   Are you sure you want to import?
                 </p>
                 <p className="text-xs text-warning-700 mt-1">
-                  This will apply the schema, create relationships, and add assertions from the YAML content.
+                  This will apply {previewCounts?.schema || 0} schema, create{" "}
+                  {previewCounts?.relationships || 0} relationships, and{" "}
+                  {previewCounts?.assertions || 0} assertions.
                   This may modify your current workspace.
                 </p>
                 <div className="flex items-center gap-2 mt-2">
