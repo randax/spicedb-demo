@@ -1,14 +1,20 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import useSWR from "swr";
 import toast from "react-hot-toast";
 import { swrFetcher } from "@/lib/api-client";
 import { deleteRelationship } from "@/lib/playground-api";
 import RelationshipTable from "./RelationshipTable";
-import AddRelationshipModal from "./AddRelationshipModal";
+import RelationshipGraph from "@/components/debug/RelationshipGraph";
 import type { RelationshipResponse } from "@/types/playground";
-import { PlusIcon, FunnelIcon } from "@heroicons/react/24/outline";
+import {
+  PlusIcon,
+  FunnelIcon,
+  TableCellsIcon,
+  ShareIcon,
+} from "@heroicons/react/24/outline";
+import AddRelationshipModal from "./AddRelationshipModal";
 
 const RESOURCE_TYPES = ["", "organization", "team", "repository", "pull_request", "branch"];
 
@@ -16,6 +22,7 @@ export default function RelationshipsTab() {
   const [resourceType, setResourceType] = useState("");
   const [page, setPage] = useState(0);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [viewMode, setViewMode] = useState<"table" | "graph">("table");
 
   const queryParams = new URLSearchParams();
   if (resourceType) queryParams.set("resourceType", resourceType);
@@ -48,6 +55,35 @@ export default function RelationshipsTab() {
     toast.success("Relationship created");
   }, [mutate]);
 
+  const graphNodes = useMemo(() => {
+    const nodeMap = new Map<string, { id: string; type: string; label: string }>();
+    relationships?.forEach((rel) => {
+      const resourceKey = `${rel.resourceType}:${rel.resourceId}`;
+      nodeMap.set(resourceKey, {
+        id: resourceKey,
+        type: rel.resourceType,
+        label: rel.resourceId,
+      });
+      const subjectKey = `${rel.subjectType}:${rel.subjectId}`;
+      nodeMap.set(subjectKey, {
+        id: subjectKey,
+        type: rel.subjectType,
+        label: rel.subjectId,
+      });
+    });
+    return Array.from(nodeMap.values());
+  }, [relationships]);
+
+  const graphEdges = useMemo(() => {
+    return (
+      relationships?.map((rel) => ({
+        source: `${rel.subjectType}:${rel.subjectId}`,
+        target: `${rel.resourceType}:${rel.resourceId}`,
+        relation: rel.relation,
+      })) || []
+    );
+  }, [relationships]);
+
   return (
     <div className="flex flex-col h-full">
       {/* Toolbar */}
@@ -72,6 +108,34 @@ export default function RelationshipsTab() {
           <span className="text-xs text-[var(--color-text-muted)]">
             {relationships ? `${relationships.length} relationships` : "Loading..."}
           </span>
+
+          {/* View Mode Toggle */}
+          <div className="flex items-center ml-2 border border-[var(--color-border)] rounded-md overflow-hidden">
+            <button
+              onClick={() => setViewMode("table")}
+              className={`flex items-center gap-1 px-2 py-1 text-xs transition-colors ${
+                viewMode === "table"
+                  ? "bg-primary-600 text-white"
+                  : "hover:bg-[var(--color-surface)] text-[var(--color-text-muted)]"
+              }`}
+              title="Table view"
+            >
+              <TableCellsIcon className="h-3.5 w-3.5" />
+              Table
+            </button>
+            <button
+              onClick={() => setViewMode("graph")}
+              className={`flex items-center gap-1 px-2 py-1 text-xs transition-colors ${
+                viewMode === "graph"
+                  ? "bg-primary-600 text-white"
+                  : "hover:bg-[var(--color-surface)] text-[var(--color-text-muted)]"
+              }`}
+              title="Graph view"
+            >
+              <ShareIcon className="h-3.5 w-3.5" />
+              Graph
+            </button>
+          </div>
         </div>
 
         <button
@@ -83,14 +147,20 @@ export default function RelationshipsTab() {
         </button>
       </div>
 
-      {/* Table */}
+      {/* Content */}
       <div className="flex-1 overflow-auto">
         {isLoading ? (
           <div className="flex items-center justify-center py-12">
             <div className="animate-spin rounded-full h-6 w-6 border-b-2 border-primary-600" />
           </div>
         ) : relationships && relationships.length > 0 ? (
-          <RelationshipTable relationships={relationships} onDelete={handleDelete} />
+          viewMode === "table" ? (
+            <RelationshipTable relationships={relationships} onDelete={handleDelete} />
+          ) : (
+            <div className="p-4">
+              <RelationshipGraph nodes={graphNodes} edges={graphEdges} />
+            </div>
+          )
         ) : (
           <div className="flex flex-col items-center justify-center py-12 text-center">
             <p className="text-sm text-[var(--color-text-muted)]">No relationships found</p>
@@ -101,8 +171,8 @@ export default function RelationshipsTab() {
         )}
       </div>
 
-      {/* Pagination */}
-      {relationships && relationships.length > 0 && (
+      {/* Pagination (only in table mode) */}
+      {viewMode === "table" && relationships && relationships.length > 0 && (
         <div className="flex items-center justify-between px-4 py-2 border-t border-[var(--color-border)]">
           <button
             onClick={() => setPage(Math.max(0, page - 1))}

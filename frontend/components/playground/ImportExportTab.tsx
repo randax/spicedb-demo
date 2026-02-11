@@ -2,17 +2,22 @@
 
 import { useState, useCallback } from "react";
 import toast from "react-hot-toast";
-import { exportWorkspace } from "@/lib/playground-api";
+import { exportWorkspace, importWorkspace } from "@/lib/playground-api";
+import type { ImportResult } from "@/lib/playground-api";
 import {
   ArrowDownTrayIcon,
   ArrowUpTrayIcon,
   DocumentTextIcon,
+  ExclamationTriangleIcon,
 } from "@heroicons/react/24/outline";
 
 export default function ImportExportTab() {
   const [exportContent, setExportContent] = useState<string | null>(null);
   const [importContent, setImportContent] = useState("");
   const [isExporting, setIsExporting] = useState(false);
+  const [isImporting, setIsImporting] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+  const [importResult, setImportResult] = useState<ImportResult | null>(null);
 
   const handleExport = useCallback(async () => {
     setIsExporting(true);
@@ -47,6 +52,27 @@ export default function ImportExportTab() {
     };
     reader.readAsText(file);
   }, []);
+
+  const handleImport = useCallback(async () => {
+    if (!importContent.trim()) return;
+    setShowConfirm(false);
+    setIsImporting(true);
+    setImportResult(null);
+    try {
+      const result = await importWorkspace(importContent);
+      setImportResult(result);
+      if (result.errors && result.errors.length > 0) {
+        toast.error(`Import completed with ${result.errors.length} error(s)`);
+      } else {
+        toast.success("Workspace imported successfully");
+        setImportContent("");
+      }
+    } catch (err) {
+      toast.error("Import failed: " + (err instanceof Error ? err.message : "Unknown error"));
+    } finally {
+      setIsImporting(false);
+    }
+  }, [importContent]);
 
   return (
     <div className="p-4 space-y-6 max-w-3xl mx-auto">
@@ -121,11 +147,79 @@ export default function ImportExportTab() {
         />
 
         {importContent && (
-          <div className="mt-3">
-            <p className="text-xs text-[var(--color-text-muted)] mb-2">
-              To import, use the individual playground features (Schema, Relationships, Assertions)
-              to apply the relevant parts of the YAML content.
-            </p>
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              onClick={() => setShowConfirm(true)}
+              disabled={isImporting}
+              className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50"
+            >
+              {isImporting ? (
+                <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+              ) : (
+                <ArrowUpTrayIcon className="h-4 w-4" />
+              )}
+              Import
+            </button>
+            <button
+              onClick={() => setImportContent("")}
+              className="px-3 py-1.5 text-sm rounded-md border border-[var(--color-border)] hover:bg-[var(--color-surface)]"
+            >
+              Clear
+            </button>
+          </div>
+        )}
+
+        {/* Confirmation Dialog */}
+        {showConfirm && (
+          <div className="mt-3 p-3 rounded-md border border-warning-300 bg-warning-50">
+            <div className="flex items-start gap-2">
+              <ExclamationTriangleIcon className="h-5 w-5 text-warning-600 flex-shrink-0 mt-0.5" />
+              <div>
+                <p className="text-sm font-medium text-warning-800">
+                  Are you sure you want to import?
+                </p>
+                <p className="text-xs text-warning-700 mt-1">
+                  This will apply the schema, create relationships, and add assertions from the YAML content.
+                  This may modify your current workspace.
+                </p>
+                <div className="flex items-center gap-2 mt-2">
+                  <button
+                    onClick={handleImport}
+                    className="px-3 py-1 text-sm font-medium rounded-md bg-warning-600 text-white hover:bg-warning-700"
+                  >
+                    Confirm Import
+                  </button>
+                  <button
+                    onClick={() => setShowConfirm(false)}
+                    className="px-3 py-1 text-sm rounded-md border border-warning-300 text-warning-700 hover:bg-warning-100"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Import Results */}
+        {importResult && (
+          <div className="mt-3 p-3 rounded-md border border-[var(--color-border)] bg-[var(--color-surface)]">
+            <h3 className="text-sm font-medium mb-2">Import Results</h3>
+            <div className="space-y-1 text-xs">
+              <p>Schema applied: {importResult.schemaApplied ? "Yes" : "No"}</p>
+              <p>Relationships created: {importResult.relationshipsCreated}</p>
+              <p>Assertions created: {importResult.assertionsCreated}</p>
+            </div>
+            {importResult.errors && importResult.errors.length > 0 && (
+              <div className="mt-2">
+                <p className="text-xs font-medium text-danger-700">Errors:</p>
+                <ul className="text-xs text-danger-600 list-disc list-inside mt-1">
+                  {importResult.errors.map((error, i) => (
+                    <li key={i}>{error}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </div>
         )}
       </section>

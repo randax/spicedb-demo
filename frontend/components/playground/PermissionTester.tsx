@@ -73,7 +73,7 @@ export default function PermissionTester() {
             type="text"
             value={subject}
             onChange={(e) => setSubject(e.target.value)}
-            placeholder="user:alice"
+            placeholder="user:alice or team:engineering#member"
             className="w-full text-sm rounded border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1"
           />
         </div>

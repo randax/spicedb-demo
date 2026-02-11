@@ -13,6 +13,8 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
+import org.yaml.snakeyaml.Yaml;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -44,15 +46,21 @@ public class PlaygroundController {
     public ResponseEntity<SchemaResponse> applySchema(@Valid @RequestBody ApplySchemaRequest request) {
         log.debug("POST /api/playground/schema");
         User user = getCurrentUser();
-        SchemaResponse response = playgroundService.applySchema(user, request.schemaContent());
 
-        // Persist schema version so changes survive restarts and appear in history
+        // Apply to SpiceDB first
+        playgroundService.applySchema(user, request.schemaContent());
+
+        // Save version and get the new version info
         String versionName = request.name() != null ? request.name() : "Applied schema";
         String versionDescription = request.description() != null ? request.description() : "Schema applied via playground";
-        schemaVersionService.saveVersion(user, request.schemaContent(),
+        SchemaVersionResponse newVersion = schemaVersionService.saveVersion(user, request.schemaContent(),
                 new SaveSchemaVersionRequest(versionName, versionDescription));
 
-        return ResponseEntity.ok(response);
+        // Return response with NEW version number
+        return ResponseEntity.ok(new SchemaResponse(
+                request.schemaContent(),
+                newVersion.versionNumber(),
+                newVersion.createdAt()));
     }
 
     @PostMapping("/schema/validate")
@@ -179,9 +187,125 @@ public class PlaygroundController {
     @PostMapping("/import")
     public ResponseEntity<Map<String, Object>> importWorkspace(@RequestBody String yamlContent) {
         log.debug("POST /api/playground/import");
-        // Import is handled on the frontend by parsing YAML and calling individual endpoints
-        // This endpoint accepts the raw YAML and returns a summary
-        return ResponseEntity.ok(Map.of("message", "Import received. Use individual endpoints to apply changes."));
+        User user = getCurrentUser();
+
+        Yaml yaml = new Yaml();
+        Map<String, Object> data;
+        try {
+            data = yaml.load(yamlContent);
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Invalid YAML: " + e.getMessage()));
+        }
+
+        if (data == null) {
+            return ResponseEntity.badRequest().body(Map.of("error", "Empty YAML content"));
+        }
+
+        boolean schemaApplied = false;
+        int relationshipsCreated = 0;
+        int assertionsCreated = 0;
+        List<String> errors = new java.util.ArrayList<>();
+
+        // Apply schema
+        if (data.containsKey("schema")) {
+            try {
+                String schema = data.get("schema").toString();
+                playgroundService.applySchema(user, schema);
+                String versionName = "Imported schema";
+                String versionDescription = "Schema imported via YAML import";
+                schemaVersionService.saveVersion(user, schema,
+                        new SaveSchemaVersionRequest(versionName, versionDescription));
+                schemaApplied = true;
+            } catch (Exception e) {
+                errors.add("Schema error: " + e.getMessage());
+            }
+        }
+
+        // Create relationships
+        if (data.containsKey("relationships")) {
+            Object relsObj = data.get("relationships");
+            if (relsObj instanceof List<?> relsList) {
+                for (Object relObj : relsList) {
+                    if (relObj instanceof Map<?, ?> relMap) {
+                        try {
+                            String resourceStr = String.valueOf(relMap.get("resource"));
+                            String relation = String.valueOf(relMap.get("relation"));
+                            String subjectStr = String.valueOf(relMap.get("subject"));
+
+                            // Parse resource "type:id"
+                            String[] resParts = resourceStr.split(":", 2);
+                            if (resParts.length != 2) {
+                                errors.add("Invalid resource format: " + resourceStr);
+                                continue;
+                            }
+
+                            // Parse subject "type:id" or "type:id#relation"
+                            String[] subParts = subjectStr.split(":", 2);
+                            if (subParts.length != 2) {
+                                errors.add("Invalid subject format: " + subjectStr);
+                                continue;
+                            }
+                            String subjectType = subParts[0];
+                            String subjectIdAndRel = subParts[1];
+                            String subjectId;
+                            String subjectRelation = null;
+                            if (subjectIdAndRel.contains("#")) {
+                                String[] idRel = subjectIdAndRel.split("#", 2);
+                                subjectId = idRel[0];
+                                subjectRelation = idRel[1];
+                            } else {
+                                subjectId = subjectIdAndRel;
+                            }
+
+                            playgroundService.createRelationship(new CreateRelationshipRequest(
+                                    resParts[0], resParts[1], relation,
+                                    subjectType, subjectId, subjectRelation));
+                            relationshipsCreated++;
+                        } catch (Exception e) {
+                            errors.add("Relationship error: " + e.getMessage());
+                        }
+                    }
+                }
+            }
+        }
+
+        // Create assertions
+        if (data.containsKey("assertions")) {
+            Object assertionsObj = data.get("assertions");
+            if (assertionsObj instanceof Map<?, ?> assertionsMap) {
+                for (String assertionType : new String[]{"assertTrue", "assertFalse"}) {
+                    Object typeList = assertionsMap.get(assertionType);
+                    if (typeList instanceof List<?> assertions) {
+                        for (Object aObj : assertions) {
+                            if (aObj instanceof Map<?, ?> aMap) {
+                                try {
+                                    String aSubject = String.valueOf(aMap.get("subject"));
+                                    String aPermission = String.valueOf(aMap.get("permission"));
+                                    String aResource = String.valueOf(aMap.get("resource"));
+                                    String aDescription = aMap.containsKey("description")
+                                            ? String.valueOf(aMap.get("description")) : null;
+
+                                    playgroundService.createAssertion(user, new CreateAssertionRequest(
+                                            assertionType, aSubject, aPermission, aResource, aDescription));
+                                    assertionsCreated++;
+                                } catch (Exception e) {
+                                    errors.add("Assertion error: " + e.getMessage());
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        result.put("schemaApplied", schemaApplied);
+        result.put("relationshipsCreated", relationshipsCreated);
+        result.put("assertionsCreated", assertionsCreated);
+        if (!errors.isEmpty()) {
+            result.put("errors", errors);
+        }
+        return ResponseEntity.ok(result);
     }
 
     private User getCurrentUser() {

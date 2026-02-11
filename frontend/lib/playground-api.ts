@@ -125,7 +125,14 @@ export async function exportWorkspace(): Promise<string> {
   return res.data;
 }
 
-export async function importWorkspace(yamlContent: string): Promise<{ message: string }> {
-  const res = await clientApi.post<{ message: string }>("/playground/import", yamlContent);
+export interface ImportResult {
+  schemaApplied: boolean;
+  relationshipsCreated: number;
+  assertionsCreated: number;
+  errors?: string[];
+}
+
+export async function importWorkspace(yamlContent: string): Promise<ImportResult> {
+  const res = await clientApi.post<ImportResult>("/playground/import", yamlContent);
   return res.data;
 }

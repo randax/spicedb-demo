@@ -95,10 +95,15 @@ public class PlaygroundService {
 
             // Check for required 'definition' keywords
             boolean hasDefinition = false;
+            Set<String> definedTypes = new HashSet<>();
             for (int i = 0; i < lines.length; i++) {
                 String trimmed = lines[i].trim();
                 if (trimmed.startsWith("definition ")) {
                     hasDefinition = true;
+                    String typeName = trimmed.substring(11).split("\\s+")[0].replace("{", "").trim();
+                    if (!typeName.isEmpty()) {
+                        definedTypes.add(typeName);
+                    }
                 }
             }
             if (!hasDefinition) {
@@ -119,6 +124,61 @@ public class PlaygroundService {
                 }
             }
 
+            // Check for undefined types in relation type hints
+            for (int i = 0; i < lines.length; i++) {
+                String trimmed = lines[i].trim();
+                if (trimmed.startsWith("relation ") && trimmed.contains(":")) {
+                    String afterColon = trimmed.substring(trimmed.indexOf(':') + 1).trim();
+                    // Parse type references: "user", "user | team#member", "user | team | organization#admin"
+                    String[] typeRefs = afterColon.split("\\|");
+                    for (String typeRef : typeRefs) {
+                        String ref = typeRef.trim();
+                        if (ref.isEmpty()) continue;
+                        // Extract base type (before # if present, and handle wildcard *)
+                        String baseType = ref.split("#")[0].split("\\*")[0].trim();
+                        if (!baseType.isEmpty() && !definedTypes.contains(baseType)) {
+                            errors.add(new ValidationError(i + 1, 1,
+                                    "Undefined type '" + baseType + "' referenced in relation. "
+                                    + "Did you mean one of: " + definedTypes));
+                        }
+                    }
+                }
+            }
+
+            // Build dependency graph and check for circular dependencies
+            Map<String, Set<String>> depGraph = new HashMap<>();
+            String currentDef = null;
+            for (String line : lines) {
+                String trimmed = line.trim();
+                if (trimmed.startsWith("definition ")) {
+                    currentDef = trimmed.substring(11).split("\\s+")[0].replace("{", "").trim();
+                    depGraph.putIfAbsent(currentDef, new HashSet<>());
+                } else if (currentDef != null && trimmed.startsWith("permission ") && trimmed.contains("->")) {
+                    // Extract arrow references like "organization->view" which means this type depends on organization
+                    String expr = trimmed.substring(trimmed.indexOf('=') + 1);
+                    String[] tokens = expr.split("\\s+");
+                    for (String token : tokens) {
+                        if (token.contains("->")) {
+                            String depType = token.split("->")[0].trim();
+                            if (!depType.isEmpty() && definedTypes.contains(depType)) {
+                                depGraph.computeIfAbsent(currentDef, k -> new HashSet<>()).add(depType);
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Detect cycles using DFS
+            Set<String> visited = new HashSet<>();
+            Set<String> inStack = new HashSet<>();
+            for (String type : depGraph.keySet()) {
+                List<String> cyclePath = new ArrayList<>();
+                if (detectCycle(type, depGraph, visited, inStack, cyclePath)) {
+                    warnings.add("Potential circular dependency detected: " + String.join(" -> ", cyclePath));
+                    break;
+                }
+            }
+
             if (errors.isEmpty()) {
                 warnings.add("Static validation passed. Apply schema for full SpiceDB validation.");
             }
@@ -130,6 +190,31 @@ public class PlaygroundService {
                     List.of(new ValidationError(null, null, "Validation error: " + e.getMessage())),
                     List.of());
         }
+    }
+
+    private boolean detectCycle(String node, Map<String, Set<String>> graph,
+                                 Set<String> visited, Set<String> inStack, List<String> path) {
+        if (inStack.contains(node)) {
+            path.add(node);
+            return true;
+        }
+        if (visited.contains(node)) {
+            return false;
+        }
+        visited.add(node);
+        inStack.add(node);
+        path.add(node);
+
+        Set<String> neighbors = graph.getOrDefault(node, Set.of());
+        for (String neighbor : neighbors) {
+            if (detectCycle(neighbor, graph, visited, inStack, path)) {
+                return true;
+            }
+        }
+
+        inStack.remove(node);
+        path.remove(path.size() - 1);
+        return false;
     }
 
     public SchemaResponse applySchema(User user, String schemaContent) {
