@@ -15,6 +15,7 @@ interface SchemaToolbarProps {
   isApplying: boolean;
   isValidating: boolean;
   hasChanges: boolean;
+  hasValidationErrors: boolean;
   currentVersion: string;
 }
 
@@ -26,23 +27,33 @@ export default function SchemaToolbar({
   isApplying,
   isValidating,
   hasChanges,
+  hasValidationErrors,
   currentVersion,
 }: SchemaToolbarProps) {
+  const applyDisabled = isApplying || !hasChanges || hasValidationErrors;
+
   return (
     <div className="flex items-center justify-between px-4 py-2 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
       <div className="flex items-center gap-2">
-        <button
-          onClick={onApply}
-          disabled={isApplying || !hasChanges}
-          className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-        >
-          {isApplying ? (
-            <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
-          ) : (
-            <PlayIcon className="h-4 w-4" />
+        <div className="relative group">
+          <button
+            onClick={onApply}
+            disabled={applyDisabled}
+            className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md bg-primary-600 text-white hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+          >
+            {isApplying ? (
+              <span className="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full" />
+            ) : (
+              <PlayIcon className="h-4 w-4" />
+            )}
+            Apply Schema
+          </button>
+          {hasValidationErrors && (
+            <div className="absolute left-0 top-full mt-1 px-2 py-1 text-xs bg-[var(--color-surface)] border border-[var(--color-border)] rounded shadow-lg whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity z-10">
+              Fix validation errors before applying
+            </div>
           )}
-          Apply Schema
-        </button>
+        </div>
 
         <button
           onClick={onValidate}

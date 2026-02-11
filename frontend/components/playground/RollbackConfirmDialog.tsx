@@ -1,11 +1,14 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { ExclamationTriangleIcon } from "@heroicons/react/24/outline";
+import { calculateDiff, getDiffSummary } from "@/lib/diff-utils";
+import { cn } from "@/lib/styles";
 import type { SchemaVersionResponse } from "@/types/playground";
 
 interface RollbackConfirmDialogProps {
   version: SchemaVersionResponse;
+  currentSchema: string;
   isRollingBack: boolean;
   onConfirm: () => void;
   onCancel: () => void;
@@ -13,15 +16,25 @@ interface RollbackConfirmDialogProps {
 
 export default function RollbackConfirmDialog({
   version,
+  currentSchema,
   isRollingBack,
   onConfirm,
   onCancel,
 }: RollbackConfirmDialogProps) {
   const [confirmed, setConfirmed] = useState(false);
 
+  const diffLines = useMemo(
+    () => calculateDiff(currentSchema, version.schemaContent),
+    [currentSchema, version.schemaContent]
+  );
+
+  const summary = useMemo(() => getDiffSummary(diffLines), [diffLines]);
+
+  const hasDiff = diffLines.some((l) => l.type !== "unchanged");
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-      <div className="bg-[var(--color-bg)] rounded-lg shadow-xl w-full max-w-md mx-4 border border-[var(--color-border)]">
+      <div className="bg-[var(--color-bg)] rounded-lg shadow-xl w-full max-w-2xl mx-4 border border-[var(--color-border)]">
         <div className="px-4 py-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
             <ExclamationTriangleIcon className="h-5 w-5 text-warning-600" />
@@ -44,6 +57,51 @@ export default function RollbackConfirmDialog({
               <li>Not delete any existing relationships</li>
             </ul>
           </div>
+
+          {hasDiff && (
+            <>
+              <div className="flex items-center gap-3 text-xs">
+                <span className="px-2 py-0.5 rounded bg-success-100 text-success-800">
+                  +{summary.added} added
+                </span>
+                <span className="px-2 py-0.5 rounded bg-danger-100 text-danger-800">
+                  -{summary.removed} removed
+                </span>
+                <span className="px-2 py-0.5 rounded bg-warning-100 text-warning-800">
+                  ~{summary.changed} changed
+                </span>
+              </div>
+
+              <div className="max-h-48 overflow-auto rounded border border-[var(--color-border)] bg-[var(--color-surface)] font-mono text-xs">
+                {diffLines.map((line, i) => (
+                  <div
+                    key={i}
+                    className={cn(
+                      "px-2 py-0.5",
+                      line.type === "added" && "bg-success-50 text-success-800",
+                      line.type === "removed" && "bg-danger-50 text-danger-800",
+                      line.type === "unchanged" && "text-[var(--color-text-muted)]"
+                    )}
+                  >
+                    <span className="select-none mr-2 opacity-50">
+                      {line.type === "added"
+                        ? "+"
+                        : line.type === "removed"
+                        ? "-"
+                        : " "}
+                    </span>
+                    {line.text || "\u00A0"}
+                  </div>
+                ))}
+              </div>
+            </>
+          )}
+
+          {!hasDiff && (
+            <p className="text-xs text-[var(--color-text-muted)] italic">
+              No differences - the target version matches the current schema.
+            </p>
+          )}
 
           <label className="flex items-start gap-2 text-sm cursor-pointer">
             <input

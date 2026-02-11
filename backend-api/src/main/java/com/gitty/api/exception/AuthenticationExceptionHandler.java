@@ -1,5 +1,6 @@
 package com.gitty.api.exception;
 
+import com.gitty.api.dto.playground.ValidationError;
 import com.gitty.api.spicedb.context.AuthorizationContext;
 import com.gitty.api.spicedb.model.AuthorizationDecision;
 import org.slf4j.Logger;
@@ -15,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 @RestControllerAdvice
@@ -113,6 +115,26 @@ public class AuthenticationExceptionHandler {
                 + "Check the 'requirement' and 'current_state' fields for details.");
         body.put("timestamp", Instant.now().toString());
         return ResponseEntity.status(HttpStatus.UNPROCESSABLE_ENTITY).body(body);
+    }
+
+    @ExceptionHandler(SchemaValidationException.class)
+    public ResponseEntity<Map<String, Object>> handleSchemaValidation(SchemaValidationException ex) {
+        log.warn("Schema validation failed: {}", ex.getMessage());
+        List<Map<String, Object>> errors = ex.getValidationErrors().stream()
+                .map(e -> {
+                    Map<String, Object> errorMap = new LinkedHashMap<>();
+                    if (e.line() != null) errorMap.put("line", e.line());
+                    if (e.column() != null) errorMap.put("column", e.column());
+                    errorMap.put("message", e.message());
+                    return errorMap;
+                })
+                .toList();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("error", "schema_validation_failed");
+        body.put("message", ex.getMessage());
+        body.put("validationErrors", errors);
+        body.put("timestamp", Instant.now().toString());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(body);
     }
 
     @ExceptionHandler(ResponseStatusException.class)

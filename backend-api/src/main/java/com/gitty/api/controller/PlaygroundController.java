@@ -228,6 +228,15 @@ public class PlaygroundController {
         return ResponseEntity.ok(schemaVersionService.rollbackToVersion(user, versionId));
     }
 
+    @GetMapping("/schema/diff")
+    public ResponseEntity<Map<String, Object>> getSchemaDiff(@RequestParam UUID versionId) {
+        log.debug("GET /api/playground/schema/diff (versionId={})", versionId);
+        SchemaResponse currentSchema = playgroundService.getCurrentSchema();
+        SchemaVersionResponse version = schemaVersionService.getVersion(versionId);
+        List<String> diff = playgroundService.getDiff(currentSchema.schemaContent(), version.schemaContent());
+        return ResponseEntity.ok(Map.of("diff", diff));
+    }
+
     @GetMapping("/schema/versions/compare")
     public ResponseEntity<Map<String, Object>> compareVersions(
             @RequestParam UUID version1,

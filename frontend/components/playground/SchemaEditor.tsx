@@ -2,12 +2,15 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import dynamic from "next/dynamic";
-import useSWR from "swr";
+import useSWR, { mutate as globalMutate } from "swr";
 import toast from "react-hot-toast";
+import { cn } from "@/lib/styles";
 import { swrFetcher } from "@/lib/api-client";
 import { applySchema, validateSchema, saveVersion } from "@/lib/playground-api";
+import { calculateDiff } from "@/lib/diff-utils";
 import SchemaToolbar from "./SchemaToolbar";
 import SaveVersionModal from "./SaveVersionModal";
+import ApplyConfirmDialog from "./ApplyConfirmDialog";
 import type { SchemaResponse, SchemaValidationResponse } from "@/types/playground";
 
 const MonacoEditor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
@@ -24,6 +27,7 @@ export default function SchemaEditor() {
   const [isValidating, setIsValidating] = useState(false);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [showDiff, setShowDiff] = useState(false);
+  const [showApplyConfirm, setShowApplyConfirm] = useState(false);
   const editorRef = useRef<unknown>(null);
 
   useEffect(() => {
@@ -59,12 +63,32 @@ export default function SchemaEditor() {
     }
   }, [editorContent]);
 
-  const handleApply = useCallback(async () => {
+  const handleApplyClick = useCallback(async () => {
+    // First validate, then show confirmation dialog
+    setIsValidating(true);
+    try {
+      const result = await validateSchema(editorContent);
+      setValidationResult(result);
+      if (!result.valid) {
+        toast.error(`Schema has ${result.errors.length} error(s) - fix before applying`);
+        return;
+      }
+      setShowApplyConfirm(true);
+    } catch (err) {
+      toast.error("Validation failed: " + (err instanceof Error ? err.message : "Unknown error"));
+    } finally {
+      setIsValidating(false);
+    }
+  }, [editorContent]);
+
+  const handleApplyConfirm = useCallback(async () => {
     setIsApplying(true);
     try {
       await applySchema(editorContent);
       await mutate();
+      await globalMutate('/playground/schema/versions');
       setValidationResult(null);
+      setShowApplyConfirm(false);
       toast.success("Schema applied successfully");
     } catch (err) {
       toast.error("Failed to apply schema: " + (err instanceof Error ? err.message : "Unknown error"));
@@ -123,17 +147,19 @@ export default function SchemaEditor() {
   }, []);
 
   const hasChanges = schemaData?.schemaContent !== editorContent;
+  const hasValidationErrors = validationResult !== null && !validationResult.valid;
 
   return (
     <div className="flex flex-col h-full">
       <SchemaToolbar
-        onApply={handleApply}
+        onApply={handleApplyClick}
         onValidate={handleValidate}
         onSaveVersion={() => setShowSaveModal(true)}
         onShowDiff={() => setShowDiff(!showDiff)}
         isApplying={isApplying}
         isValidating={isValidating}
         hasChanges={hasChanges}
+        hasValidationErrors={hasValidationErrors}
         currentVersion={schemaData?.currentVersion || "unknown"}
       />
 
@@ -144,20 +170,7 @@ export default function SchemaEditor() {
               Diff (current vs. editor)
             </div>
             {(() => {
-              const oldLines = schemaData.schemaContent.split("\n");
-              const newLines = editorContent.split("\n");
-              const maxLen = Math.max(oldLines.length, newLines.length);
-              const diffLines: { type: string; text: string }[] = [];
-              for (let i = 0; i < maxLen; i++) {
-                const oldLine = i < oldLines.length ? oldLines[i] : "";
-                const newLine = i < newLines.length ? newLines[i] : "";
-                if (oldLine !== newLine) {
-                  if (i < oldLines.length) diffLines.push({ type: "removed", text: oldLine });
-                  if (i < newLines.length) diffLines.push({ type: "added", text: newLine });
-                } else {
-                  diffLines.push({ type: "unchanged", text: oldLine });
-                }
-              }
+              const diffLines = calculateDiff(schemaData.schemaContent, editorContent);
               return diffLines.map((line, i) => (
                 <div
                   key={i}
@@ -220,10 +233,16 @@ export default function SchemaEditor() {
           onClose={() => setShowSaveModal(false)}
         />
       )}
+
+      {showApplyConfirm && schemaData?.schemaContent && (
+        <ApplyConfirmDialog
+          currentSchema={schemaData.schemaContent}
+          newSchema={editorContent}
+          isApplying={isApplying}
+          onConfirm={handleApplyConfirm}
+          onCancel={() => setShowApplyConfirm(false)}
+        />
+      )}
     </div>
   );
-}
-
-function cn(...classes: (string | boolean | undefined)[]) {
-  return classes.filter(Boolean).join(" ");
 }

@@ -108,6 +108,20 @@ export async function saveVersion(
   return res.data;
 }
 
+export async function getVersion(versionId: string): Promise<SchemaVersionResponse> {
+  const res = await clientApi.get<SchemaVersionResponse>(
+    `/playground/schema/versions/${versionId}`
+  );
+  return res.data;
+}
+
+export async function getSchemaDiff(versionId: string): Promise<{ diff: string[] }> {
+  const res = await clientApi.get<{ diff: string[] }>(
+    `/playground/schema/diff?versionId=${versionId}`
+  );
+  return res.data;
+}
+
 export async function rollbackVersion(versionId: string): Promise<SchemaVersionResponse> {
   const res = await clientApi.post<SchemaVersionResponse>(
     `/playground/schema/rollback/${versionId}`,

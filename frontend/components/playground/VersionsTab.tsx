@@ -9,13 +9,18 @@ import VersionList from "./VersionList";
 import SaveVersionModal from "./SaveVersionModal";
 import VersionDiffViewer from "./VersionDiffViewer";
 import RollbackConfirmDialog from "./RollbackConfirmDialog";
-import type { SchemaVersionResponse } from "@/types/playground";
+import type { SchemaResponse, SchemaVersionResponse } from "@/types/playground";
 import { saveVersion } from "@/lib/playground-api";
 import { BookmarkIcon } from "@heroicons/react/24/outline";
 
 export default function VersionsTab() {
   const { data: versions, mutate, isLoading } = useSWR<SchemaVersionResponse[]>(
     "/playground/schema/versions",
+    swrFetcher
+  );
+
+  const { data: schemaData } = useSWR<SchemaResponse>(
+    "/playground/schema",
     swrFetcher
   );
 
@@ -115,9 +120,10 @@ export default function VersionsTab() {
         <VersionDiffViewer diff={diffLines} onClose={() => setDiffLines(null)} />
       )}
 
-      {rollbackTarget && (
+      {rollbackTarget && schemaData && (
         <RollbackConfirmDialog
           version={rollbackTarget}
+          currentSchema={schemaData.schemaContent}
           isRollingBack={isRollingBack}
           onConfirm={() => handleRollback(rollbackTarget.id)}
           onCancel={() => setRollbackTarget(null)}

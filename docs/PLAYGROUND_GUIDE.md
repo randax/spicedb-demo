@@ -6,6 +6,16 @@ The SpiceDB Playground is an interactive tool for exploring and modifying author
 
 Navigate to **Playground** in the main navigation bar, or visit `/playground` directly.
 
+## Layout
+
+The playground uses a split-pane layout for efficient workflow:
+- **Left pane**: Schema Editor with Monaco editor and toolbar
+- **Right pane**: Relationships Explorer with filtering and search
+- **Bottom panel**: Permission Tester (collapsible via header button)
+- **Secondary navigation**: Assertions, Versions, and Import/Export accessible via header menu
+
+You can resize the left/right panes by dragging the divider. Your layout preferences are saved automatically.
+
 ## Features
 
 ### Schema Editor
@@ -13,10 +23,24 @@ Navigate to **Playground** in the main navigation bar, or visit `/playground` di
 The Schema Editor uses Monaco (the VS Code editor) with custom SpiceDB syntax highlighting.
 
 **Key Actions:**
-- **Apply Schema**: Writes the schema to SpiceDB (validates first)
+- **Apply Schema**: Validates the schema first, then shows a confirmation dialog with diff preview. Apply is blocked if validation errors exist.
 - **Validate**: Checks the schema for errors without applying
 - **Save Version**: Saves the current schema as a named version
 - **Diff**: Shows differences between the editor content and the currently applied schema
+
+**Validation is enforced** - you cannot apply an invalid schema. The backend also performs validation before writing to SpiceDB.
+
+### Apply Confirmation Flow
+
+When you click "Apply Schema":
+1. The schema is validated automatically
+2. If validation fails, errors are displayed and apply is blocked
+3. If validation passes, a confirmation dialog appears showing:
+   - Line-by-line diff of changes
+   - Summary of additions/removals
+   - Checkbox to confirm understanding
+4. Click "Confirm Apply" to write the schema to SpiceDB
+5. A new version is automatically created
 
 **Keyboard Shortcuts:**
 - The editor supports standard Monaco shortcuts (Ctrl+Z for undo, Ctrl+F for find, etc.)
@@ -109,7 +133,9 @@ Track schema changes with versioning, diff comparison, and rollback.
 
 **Rolling Back:**
 - Click "Rollback" on any non-current version
+- A diff preview shows changes between current schema and target version
 - Confirm the rollback (a new version is created, history is preserved)
+- The selected schema is applied to SpiceDB
 
 ### Import/Export
 
@@ -128,14 +154,15 @@ Export and import the full workspace as YAML.
 
 ### Testing a New Permission
 
-1. Open the Schema Editor
+1. Edit the schema in the left pane (Schema Editor)
 2. Add a new permission to a definition
 3. Click "Validate" to check for errors
-4. Click "Apply Schema" to push to SpiceDB
-5. Open the Permission Tester
-6. Select the resource type - permissions auto-populate from the schema
-7. Select the new permission and test with a subject and resource
-8. Create an assertion to codify the expected behavior
+4. Click "Apply Schema" - validation runs automatically, then a confirmation dialog shows the diff
+5. Review the diff and confirm to push to SpiceDB
+6. Open the Permission Tester (bottom panel)
+7. Select the resource type - permissions auto-populate from the schema
+8. Select the new permission and test with a subject and resource
+9. Create an assertion to codify the expected behavior
 
 ### Debugging Access Issues
 
@@ -143,17 +170,17 @@ Export and import the full workspace as YAML.
 2. Select the subject type and search for the subject entity
 3. Select the permission and resource
 4. Review the result and reason
-5. Switch to the Relationships tab to verify the relationships exist
+5. Check the Relationships Explorer (right pane) to verify the relationships exist
 6. Use the search bar to quickly find relevant relationships
 7. Check if the schema defines the expected permission path
 
 ### Modifying the Authorization Model
 
 1. Save the current schema as a version (for rollback safety)
-2. Make changes in the Schema Editor
-3. Validate and apply
+2. Make changes in the Schema Editor (left pane)
+3. Click "Apply Schema" - validation is enforced, and a confirmation dialog shows a diff preview
 4. Run existing assertions to check for regressions
-5. If something breaks, rollback to the saved version
+5. If something breaks, open Versions from the header menu and rollback to the saved version
 
 ## Troubleshooting
 

@@ -60,6 +60,7 @@ export interface SchemaVersionResponse {
   createdBy: UserResponse | null;
   createdAt: string;
   isCurrent: boolean;
+  schemaContent: string;
 }
 
 export interface UserResponse {

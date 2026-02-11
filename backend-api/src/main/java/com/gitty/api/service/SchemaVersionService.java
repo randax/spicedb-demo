@@ -156,7 +156,8 @@ public class SchemaVersionService {
                 version.getDescription(),
                 userResponse,
                 version.getCreatedAt(),
-                version.isCurrent()
+                version.isCurrent(),
+                version.getSchemaContent()
         );
     }
 }

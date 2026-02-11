@@ -12,5 +12,6 @@ public record SchemaVersionResponse(
         String description,
         UserResponse createdBy,
         Instant createdAt,
-        boolean isCurrent
+        boolean isCurrent,
+        String schemaContent
 ) {}

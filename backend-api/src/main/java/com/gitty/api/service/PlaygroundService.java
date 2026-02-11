@@ -5,6 +5,7 @@ import com.gitty.api.dto.playground.*;
 import com.gitty.api.dto.user.UserResponse;
 import com.gitty.api.entity.PlaygroundAssertion;
 import com.gitty.api.entity.User;
+import com.gitty.api.exception.SchemaValidationException;
 import com.gitty.api.repository.*;
 import com.gitty.api.spicedb.model.AuthorizationDecision;
 import com.gitty.api.spicedb.model.SpiceDBRelationship;
@@ -252,6 +253,12 @@ public class PlaygroundService {
         log.info("Applying schema ({} bytes) by user {}", schemaContent.length(),
                 user != null ? user.getUsername() : "system");
 
+        // Validate before applying
+        SchemaValidationResponse validation = validateSchema(schemaContent);
+        if (!validation.valid()) {
+            throw new SchemaValidationException(validation.errors());
+        }
+
         try {
             WriteSchemaRequest request = WriteSchemaRequest.newBuilder()
                     .setSchema(schemaContent)
@@ -266,7 +273,9 @@ public class PlaygroundService {
         } catch (io.grpc.StatusRuntimeException e) {
             String message = e.getStatus().getDescription();
             log.error("Failed to apply schema: {}", message, e);
-            throw new RuntimeException("Failed to apply schema: " + message, e);
+            throw new SchemaValidationException(
+                    List.of(new ValidationError(null, null, message != null ? message : e.getMessage()))
+            );
         }
     }
 
