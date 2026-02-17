@@ -27,7 +27,7 @@ export default function RepositoryTabs({ repository, branches, files }: Reposito
 
   const tabs = [
     { id: "code", label: "Code", icon: <CodeBracketIcon className="h-4 w-4" /> },
-    { id: "pulls", label: "Pull Requests", icon: <ArrowsRightLeftIcon className="h-4 w-4" /> },
+    { id: "pulls", label: "Pull requests", icon: <ArrowsRightLeftIcon className="h-4 w-4" /> },
     { id: "commits", label: "Commits", icon: <ClockIcon className="h-4 w-4" /> },
     { id: "branches", label: "Branches", count: branches.length, icon: <TagIcon className="h-4 w-4" /> },
     { id: "settings", label: "Settings", icon: <Cog6ToothIcon className="h-4 w-4" /> },
@@ -35,8 +35,8 @@ export default function RepositoryTabs({ repository, branches, files }: Reposito
 
   return (
     <div>
-      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
-      <div className="mt-6">
+      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} variant="underline" size="sm" />
+      <div className="mt-4">
         {activeTab === "code" && <CodeTab repository={repository} files={files} branches={branches} />}
         {activeTab === "pulls" && <PullRequestsTab repository={repository} />}
         {activeTab === "commits" && <CommitsTab repositoryId={repository.id} />}

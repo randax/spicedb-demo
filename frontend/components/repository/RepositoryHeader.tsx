@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { FolderIcon, ClipboardIcon, CheckIcon } from "@heroicons/react/24/outline";
+import { BookOpenIcon, CheckIcon, ClipboardDocumentIcon, LockClosedIcon } from "@heroicons/react/24/outline";
 import type { RepositoryResponse } from "@/types/api";
 import Badge from "@/components/ui/Badge";
+import Button from "@/components/ui/Button";
 
 interface RepositoryHeaderProps {
   repository: RepositoryResponse;
@@ -17,48 +18,51 @@ export default function RepositoryHeader({ repository }: RepositoryHeaderProps) 
   const copyCloneUrl = () => {
     navigator.clipboard.writeText(cloneUrl);
     setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    setTimeout(() => setCopied(false), 1600);
   };
 
   return (
-    <div className="mb-6">
-      <div className="flex items-start justify-between">
-        <div className="flex items-center gap-3">
-          <FolderIcon className="h-6 w-6 text-[var(--color-text-muted)]" />
-          <div>
-            <div className="flex items-center gap-2">
-              <Link
-                href={`/orgs/${repository.organizationId}`}
-                className="text-lg text-primary-600 hover:underline"
-              >
-                {repository.organizationName}
-              </Link>
-              <span className="text-lg text-[var(--color-text-muted)]">/</span>
-              <h1 className="text-lg font-bold">{repository.name}</h1>
-              <Badge variant={repository.visibility === "PUBLIC" ? "success" : "warning"}>
-                {repository.visibility.toLowerCase()}
-              </Badge>
-            </div>
-            {repository.description && (
-              <p className="text-sm text-[var(--color-text-muted)] mt-1">{repository.description}</p>
-            )}
+    <div className="mb-4 border-b border-[var(--color-border)] pb-4">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <div className="min-w-0">
+          <div className="flex min-w-0 items-center gap-2 text-xl leading-8">
+            <BookOpenIcon className="h-5 w-5 shrink-0 text-[var(--color-text-muted)]" />
+            <Link
+              href={`/orgs/${repository.organizationId}`}
+              className="truncate text-[var(--color-accent)] hover:underline"
+            >
+              {repository.organizationName}
+            </Link>
+            <span className="text-[var(--color-text-muted)]">/</span>
+            <h1 className="truncate text-xl font-semibold">{repository.name}</h1>
+            <Badge variant={repository.visibility === "PUBLIC" ? "neutral" : "warning"}>
+              {repository.visibility === "PUBLIC" ? "Public" : "Private"}
+            </Badge>
           </div>
+          {repository.description && (
+            <p className="mt-1 text-sm text-[var(--color-text-muted)]">{repository.description}</p>
+          )}
         </div>
 
-        {/* Clone URL */}
-        <div className="flex items-center gap-1 bg-[var(--color-surface)] border border-[var(--color-border)] rounded-md px-3 py-1.5">
-          <code className="text-xs text-[var(--color-text-muted)] max-w-[200px] truncate">{cloneUrl}</code>
-          <button
+        <div className="flex items-center gap-2 lg:shrink-0">
+          <div className="flex min-w-0 items-center rounded-md border border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-2 py-1.5">
+            {repository.visibility === "PRIVATE" ? (
+              <LockClosedIcon className="mr-2 h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
+            ) : null}
+            <code className="max-w-[240px] truncate bg-transparent p-0 text-xs text-[var(--color-text-muted)]">
+              {cloneUrl}
+            </code>
+          </div>
+          <Button
+            variant="default"
+            size="sm"
             onClick={copyCloneUrl}
-            className="p-1 rounded hover:bg-neutral-200"
             aria-label="Copy clone URL"
+            className="shrink-0"
           >
-            {copied ? (
-              <CheckIcon className="h-4 w-4 text-success-600" />
-            ) : (
-              <ClipboardIcon className="h-4 w-4 text-[var(--color-text-muted)]" />
-            )}
-          </button>
+            {copied ? <CheckIcon className="h-4 w-4" /> : <ClipboardDocumentIcon className="h-4 w-4" />}
+            {copied ? "Copied" : "Copy"}
+          </Button>
         </div>
       </div>
     </div>

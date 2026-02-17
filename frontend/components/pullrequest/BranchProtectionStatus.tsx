@@ -79,7 +79,7 @@ export default function BranchProtectionStatus({ rules, reviews }: BranchProtect
     <Card
       header={
         <div className="flex items-center gap-2">
-          <ShieldCheckIcon className={`h-4 w-4 ${allSatisfied ? "text-success-600" : "text-warning-600"}`} />
+          <ShieldCheckIcon className={`h-4 w-4 ${allSatisfied ? "text-[var(--color-success)]" : "text-[var(--color-warning)]"}`} />
           <span className="text-sm font-semibold">
             {allSatisfied ? "All checks passed" : "Some checks are pending"}
           </span>
@@ -88,11 +88,11 @@ export default function BranchProtectionStatus({ rules, reviews }: BranchProtect
     >
       <div className="space-y-2">
         {checks.map((check, index) => (
-          <div key={index} className="flex items-start gap-2">
+          <div key={index} className="flex items-start gap-2 rounded-md border border-[var(--color-border-muted)] bg-[var(--color-bg-subtle)] px-3 py-2">
             {check.satisfied ? (
-              <CheckCircleIcon className="h-5 w-5 text-success-600 shrink-0 mt-0.5" />
+              <CheckCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-success)]" />
             ) : (
-              <XCircleIcon className="h-5 w-5 text-danger-500 shrink-0 mt-0.5" />
+              <XCircleIcon className="mt-0.5 h-5 w-5 shrink-0 text-[var(--color-danger)]" />
             )}
             <div>
               <p className="text-sm font-medium">{check.label}</p>

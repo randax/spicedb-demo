@@ -1,56 +1,78 @@
 "use client";
 
-import Link from "next/link";
 import { formatDistanceToNow } from "date-fns";
 import type { PullRequestResponse } from "@/types/api";
 import Badge from "@/components/ui/Badge";
 import Avatar from "@/components/ui/Avatar";
-import { ArrowsRightLeftIcon } from "@heroicons/react/24/outline";
+import {
+  ArrowsRightLeftIcon,
+  CheckCircleIcon,
+  XCircleIcon,
+} from "@heroicons/react/24/outline";
 
 interface PRHeaderProps {
   pullRequest: PullRequestResponse;
 }
 
 export default function PRHeader({ pullRequest }: PRHeaderProps) {
-  const statusVariant = () => {
+  const statusMeta = () => {
     switch (pullRequest.status) {
-      case "open": return "success" as const;
-      case "merged": return "info" as const;
-      case "closed": return "danger" as const;
+      case "open":
+        return {
+          label: "Open",
+          variant: "success" as const,
+          icon: <CheckCircleIcon className="h-4 w-4" />,
+        };
+      case "merged":
+        return {
+          label: "Merged",
+          variant: "info" as const,
+          icon: <ArrowsRightLeftIcon className="h-4 w-4" />,
+        };
+      case "closed":
+        return {
+          label: "Closed",
+          variant: "danger" as const,
+          icon: <XCircleIcon className="h-4 w-4" />,
+        };
     }
   };
 
+  const status = statusMeta();
+
   return (
-    <div className="mb-6">
-      <div className="flex items-start gap-3">
-        <ArrowsRightLeftIcon className="h-6 w-6 text-success-600 mt-1" />
-        <div className="flex-1">
-          <h1 className="text-xl font-bold">
-            {pullRequest.title}{" "}
-            <span className="text-[var(--color-text-muted)] font-normal">#{pullRequest.prNumber}</span>
-          </h1>
+    <div className="mb-6 border-b border-[var(--color-border)] pb-4">
+      <h1 className="text-2xl font-semibold leading-tight">
+        {pullRequest.title}
+        <span className="ml-2 font-normal text-[var(--color-text-muted)]">#{pullRequest.prNumber}</span>
+      </h1>
 
-          <div className="flex items-center gap-3 mt-2">
-            <Badge variant={statusVariant()}>{pullRequest.status}</Badge>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm text-[var(--color-text-muted)]">
+        <Badge variant={status.variant} className="gap-1">
+          {status.icon}
+          {status.label}
+        </Badge>
+        <Avatar name={pullRequest.authorUsername} size="sm" />
+        <span>
+          <strong className="text-[var(--color-text)]">{pullRequest.authorUsername}</strong> opened this pull request {" "}
+          {formatDistanceToNow(new Date(pullRequest.createdAt), { addSuffix: true })}
+        </span>
+        {pullRequest.mergedAt && pullRequest.mergedByUsername && (
+          <span>
+            • Merged by <strong className="text-[var(--color-text)]">{pullRequest.mergedByUsername}</strong> {" "}
+            {formatDistanceToNow(new Date(pullRequest.mergedAt), { addSuffix: true })}
+          </span>
+        )}
+      </div>
 
-            <div className="flex items-center gap-1.5 text-sm text-[var(--color-text-muted)]">
-              <Avatar name={pullRequest.authorUsername} size="sm" />
-              <span>
-                <strong>{pullRequest.authorUsername}</strong> wants to merge{" "}
-                <code className="text-xs">{pullRequest.headBranch}</code>
-                {" into "}
-                <code className="text-xs">{pullRequest.baseBranch}</code>
-              </span>
-            </div>
-          </div>
-
-          <p className="text-xs text-[var(--color-text-subtle)] mt-1">
-            Opened {formatDistanceToNow(new Date(pullRequest.createdAt), { addSuffix: true })}
-            {pullRequest.mergedAt && (
-              <> &middot; Merged by {pullRequest.mergedByUsername} {formatDistanceToNow(new Date(pullRequest.mergedAt), { addSuffix: true })}</>
-            )}
-          </p>
-        </div>
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-xs">
+        <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-2.5 py-1 text-[var(--color-text-muted)]">
+          {pullRequest.baseBranch}
+        </span>
+        <span className="text-[var(--color-text-subtle)]">←</span>
+        <span className="rounded-full border border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-2.5 py-1 text-[var(--color-text-muted)]">
+          {pullRequest.headBranch}
+        </span>
       </div>
     </div>
   );

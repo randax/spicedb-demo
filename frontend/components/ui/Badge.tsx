@@ -2,23 +2,50 @@
 
 import { cn } from "@/lib/styles";
 
+type BadgeVariant = "success" | "danger" | "warning" | "info" | "neutral";
+
 interface BadgeProps {
-  variant?: "success" | "danger" | "warning" | "info" | "neutral";
+  variant?: BadgeVariant;
+  kind?: "state" | "counter";
   children: React.ReactNode;
   className?: string;
 }
 
-export default function Badge({ variant = "neutral", children, className }: BadgeProps) {
-  const variants = {
-    success: "bg-success-50 text-success-700 border border-success-500/20",
-    danger: "bg-danger-50 text-danger-700 border border-danger-500/20",
-    warning: "bg-warning-50 text-warning-700 border border-warning-500/20",
-    info: "bg-primary-50 text-primary-700 border border-primary-500/20",
-    neutral: "bg-neutral-100 text-neutral-700 border border-neutral-300",
-  };
+const toneByVariant: Record<BadgeVariant, { color: string; backgroundColor: string; borderColor: string }> = {
+  success: {
+    color: "var(--color-success)",
+    backgroundColor: "var(--badge-success-bg)",
+    borderColor: "var(--badge-success-border)",
+  },
+  danger: {
+    color: "var(--color-danger)",
+    backgroundColor: "var(--badge-danger-bg)",
+    borderColor: "var(--badge-danger-border)",
+  },
+  warning: {
+    color: "var(--color-warning)",
+    backgroundColor: "var(--badge-warning-bg)",
+    borderColor: "var(--badge-warning-border)",
+  },
+  info: {
+    color: "var(--color-accent)",
+    backgroundColor: "var(--badge-info-bg)",
+    borderColor: "var(--badge-info-border)",
+  },
+  neutral: {
+    color: "var(--color-text-muted)",
+    backgroundColor: "var(--badge-neutral-bg)",
+    borderColor: "var(--badge-neutral-border)",
+  },
+};
+
+export default function Badge({ variant = "neutral", kind = "state", children, className }: BadgeProps) {
+  if (kind === "counter") {
+    return <span className={cn("counter-pill", className)}>{children}</span>;
+  }
 
   return (
-    <span className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium", variants[variant], className)}>
+    <span className={cn("badge", className)} style={toneByVariant[variant]}>
       {children}
     </span>
   );

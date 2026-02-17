@@ -35,31 +35,30 @@ export default function Dropdown({ trigger, items, align = "right", className }:
       >
         <Menu.Items
           className={cn(
-            "absolute z-50 mt-2 w-56 rounded-md bg-[var(--color-bg)] shadow-lg ring-1 ring-black/5 border border-[var(--color-border)] focus:outline-none",
+            "absolute z-50 mt-2 w-60 rounded-md border border-[var(--color-border)] bg-[var(--color-bg-overlay)] py-1 shadow-lg focus:outline-none",
             align === "right" ? "right-0" : "left-0"
           )}
         >
-          <div className="py-1">
-            {items.map((item, index) => (
-              <Menu.Item key={index} disabled={item.disabled}>
-                {({ active }) => (
-                  <button
-                    onClick={item.onClick}
-                    className={cn(
-                      "flex w-full items-center gap-2 px-4 py-2 text-sm",
-                      active && "bg-[var(--color-surface)]",
-                      item.danger ? "text-danger-600" : "text-[var(--color-text)]",
-                      item.disabled && "opacity-50 cursor-not-allowed"
-                    )}
-                    disabled={item.disabled}
-                  >
-                    {item.icon}
-                    {item.label}
-                  </button>
-                )}
-              </Menu.Item>
-            ))}
-          </div>
+          {items.map((item, index) => (
+            <Menu.Item key={`${item.label}-${index}`} disabled={item.disabled}>
+              {({ active }) => (
+                <button
+                  type="button"
+                  onClick={item.onClick}
+                  className={cn(
+                    "flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm",
+                    active && "bg-[var(--color-bg-subtle)]",
+                    item.danger ? "text-[var(--color-danger)]" : "text-[var(--color-text)]",
+                    item.disabled && "cursor-not-allowed opacity-50"
+                  )}
+                  disabled={item.disabled}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </button>
+              )}
+            </Menu.Item>
+          ))}
         </Menu.Items>
       </Transition>
     </Menu>

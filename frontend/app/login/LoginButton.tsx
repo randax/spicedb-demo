@@ -1,14 +1,16 @@
 "use client";
 
 import { signIn } from "next-auth/react";
+import Button from "@/components/ui/Button";
 
 export default function LoginButton() {
   return (
-    <button
+    <Button
+      variant="primary"
+      className="w-full"
       onClick={() => signIn("zitadel", { callbackUrl: "/dashboard" })}
-      className="w-full btn-primary py-2.5 text-sm font-medium rounded-md"
     >
       Sign in with Zitadel
-    </button>
+    </Button>
   );
 }

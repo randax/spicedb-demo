@@ -5,28 +5,28 @@ export function cn(...inputs: ClassValue[]) {
 }
 
 export const statusColors: Record<string, string> = {
-  open: "badge-success",
-  merged: "badge-info",
-  closed: "badge-danger",
-  approved: "badge-success",
-  changes_requested: "badge-danger",
-  commented: "badge-neutral",
+  open: "success",
+  merged: "info",
+  closed: "danger",
+  approved: "success",
+  changes_requested: "danger",
+  commented: "neutral",
 };
 
 export const roleColors: Record<string, string> = {
-  OWNER: "badge-danger",
-  ADMIN: "badge-warning",
-  MEMBER: "badge-info",
-  BILLING: "badge-neutral",
+  OWNER: "danger",
+  ADMIN: "warning",
+  MEMBER: "info",
+  BILLING: "neutral",
 };
 
 export const accessLevelColors: Record<string, string> = {
-  ADMIN: "badge-danger",
-  WRITE: "badge-warning",
-  READ: "badge-info",
+  ADMIN: "danger",
+  WRITE: "warning",
+  READ: "info",
 };
 
 export const visibilityColors: Record<string, string> = {
-  PUBLIC: "badge-success",
-  PRIVATE: "badge-warning",
+  PUBLIC: "success",
+  PRIVATE: "warning",
 };

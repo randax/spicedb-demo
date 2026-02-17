@@ -14,35 +14,61 @@ interface TabsProps {
   activeTab: string;
   onChange: (tabId: string) => void;
   className?: string;
+  variant?: "underline";
+  size?: "sm" | "md";
 }
 
-export default function Tabs({ tabs, activeTab, onChange, className }: TabsProps) {
+export default function Tabs({
+  tabs,
+  activeTab,
+  onChange,
+  className,
+  variant = "underline",
+  size = "md",
+}: TabsProps) {
+  const isUnderline = variant === "underline";
+
   return (
-    <nav className={cn("flex border-b border-[var(--color-border)] gap-0", className)} aria-label="Tabs">
-      {tabs.map((tab) => (
-        <button
-          key={tab.id}
-          onClick={() => onChange(tab.id)}
-          className={cn(
-            "flex items-center gap-2 px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors",
-            activeTab === tab.id
-              ? "border-primary-500 text-[var(--color-text)]"
-              : "border-transparent text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:border-neutral-300"
-          )}
-          aria-current={activeTab === tab.id ? "page" : undefined}
-        >
-          {tab.icon}
-          {tab.label}
-          {tab.count !== undefined && (
-            <span className={cn(
-              "rounded-full px-2 py-0.5 text-xs",
-              activeTab === tab.id ? "bg-primary-100 text-primary-700" : "bg-neutral-100 text-neutral-600"
-            )}>
-              {tab.count}
-            </span>
-          )}
-        </button>
-      ))}
+    <nav
+      className={cn(
+        "flex items-end gap-1 overflow-x-auto border-b border-[var(--color-border)]",
+        className
+      )}
+      aria-label="Tabs"
+    >
+      {tabs.map((tab) => {
+        const active = activeTab === tab.id;
+
+        return (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => onChange(tab.id)}
+            className={cn(
+              "-mb-px inline-flex items-center gap-2 whitespace-nowrap border-b-2 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-focus)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-bg)]",
+              size === "sm" ? "px-3 py-2 text-sm" : "px-4 py-2.5 text-sm",
+              isUnderline &&
+                (active
+                  ? "border-[var(--color-accent)] text-[var(--color-text)]"
+                  : "border-transparent text-[var(--color-text-muted)] hover:border-[var(--color-border)] hover:text-[var(--color-text)]")
+            )}
+            aria-current={active ? "page" : undefined}
+          >
+            {tab.icon}
+            {tab.label}
+            {tab.count !== undefined && (
+              <span
+                className={cn(
+                  "counter-pill",
+                  active && "bg-[var(--color-accent-muted)] text-[var(--color-accent)]"
+                )}
+              >
+                {tab.count}
+              </span>
+            )}
+          </button>
+        );
+      })}
     </nav>
   );
 }

@@ -1,10 +1,12 @@
 import { redirect } from "next/navigation";
 
 interface Props {
-  params: { orgId: string; repoId: string };
+  params: Promise<{ orgId: string; repoId: string }>;
 }
 
-export default function PullsRedirectPage({ params }: Props) {
+export default async function PullsRedirectPage({ params }: Props) {
+  const { orgId, repoId } = await params;
+
   // Redirect to repository page with pulls tab
-  redirect(`/repos/${params.orgId}/${params.repoId}?tab=pulls`);
+  redirect(`/repos/${orgId}/${repoId}?tab=pulls`);
 }

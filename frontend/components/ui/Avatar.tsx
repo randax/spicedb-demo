@@ -12,32 +12,18 @@ interface AvatarProps {
 function getInitials(name: string): string {
   return name
     .split(" ")
+    .filter(Boolean)
     .map((part) => part[0])
     .join("")
     .toUpperCase()
     .slice(0, 2);
 }
 
-function getColor(name: string): string {
-  const colors = [
-    "bg-primary-500",
-    "bg-success-500",
-    "bg-warning-500",
-    "bg-danger-500",
-    "bg-purple-500",
-    "bg-pink-500",
-    "bg-indigo-500",
-    "bg-teal-500",
-  ];
-  const index = name.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0) % colors.length;
-  return colors[index];
-}
-
 export default function Avatar({ src, name, size = "md", className }: AvatarProps) {
   const sizes = {
-    sm: "h-6 w-6 text-xs",
-    md: "h-8 w-8 text-sm",
-    lg: "h-10 w-10 text-base",
+    sm: "h-5 w-5 text-[10px]",
+    md: "h-7 w-7 text-xs",
+    lg: "h-8 w-8 text-sm",
   };
 
   if (src) {
@@ -45,7 +31,7 @@ export default function Avatar({ src, name, size = "md", className }: AvatarProp
       <img
         src={src}
         alt={name}
-        className={cn("rounded-full object-cover", sizes[size], className)}
+        className={cn("rounded-full border border-[var(--color-border)] object-cover", sizes[size], className)}
       />
     );
   }
@@ -53,9 +39,8 @@ export default function Avatar({ src, name, size = "md", className }: AvatarProp
   return (
     <div
       className={cn(
-        "rounded-full flex items-center justify-center text-white font-medium",
+        "flex items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-bg-subtle)] font-medium text-[var(--color-text-muted)]",
         sizes[size],
-        getColor(name),
         className
       )}
       title={name}

@@ -8,12 +8,13 @@ import {
   Bars3Icon,
   XMarkIcon,
   HomeIcon,
-  BuildingOfficeIcon,
-  FolderIcon,
-  CodeBracketIcon,
-  BellIcon,
+  BuildingOffice2Icon,
   BeakerIcon,
+  BellIcon,
+  CommandLineIcon,
+  ChevronDownIcon,
 } from "@heroicons/react/24/outline";
+import { CodeBracketIcon } from "@heroicons/react/24/solid";
 import { cn } from "@/lib/styles";
 import Avatar from "@/components/ui/Avatar";
 import Dropdown from "@/components/ui/Dropdown";
@@ -23,7 +24,7 @@ import { useTour } from "@/components/TourProvider";
 
 const navLinks = [
   { href: "/dashboard", label: "Dashboard", icon: HomeIcon },
-  { href: "/orgs", label: "Organizations", icon: BuildingOfficeIcon },
+  { href: "/orgs", label: "Organizations", icon: BuildingOffice2Icon },
   { href: "/playground", label: "Playground", icon: BeakerIcon },
 ];
 
@@ -35,43 +36,51 @@ export default function Navigation() {
   const { startTour } = useTour();
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-bg)]">
-      <nav className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
-        <div className="flex h-14 items-center justify-between">
-          {/* Logo and main nav */}
-          <div className="flex items-center gap-6">
-            <Link href="/dashboard" className="flex items-center gap-2 font-bold text-lg">
-              <CodeBracketIcon className="h-6 w-6 text-primary-600" />
-              <span>Gitty</span>
+    <header className="sticky top-0 z-40 border-b border-[var(--color-border)] bg-[var(--color-bg-subtle)]">
+      <nav className="mx-auto max-w-[1280px] px-4 sm:px-6 lg:px-8" aria-label="Main navigation">
+        <div className="flex h-14 items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <Link href="/dashboard" className="flex items-center gap-2 text-[var(--color-text)] no-underline">
+              <CodeBracketIcon className="h-7 w-7" />
+              <span className="text-base font-semibold">Gitty</span>
             </Link>
 
-            <div className="hidden md:flex items-center gap-1">
+            <div className="hidden md:flex md:items-center md:gap-2">
+              <label className="relative block">
+                <CommandLineIcon className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-subtle)]" />
+                <input
+                  type="search"
+                  aria-label="Search"
+                  placeholder="Type / to search"
+                  className="h-8 w-56 rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] pl-8 pr-3 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-subtle)]"
+                />
+              </label>
+
               {navLinks.map((link) => (
                 <Link
                   key={link.href}
                   href={link.href}
                   className={cn(
-                    "flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors",
+                    "inline-flex h-8 items-center rounded-md px-2.5 text-sm font-medium no-underline",
                     pathname.startsWith(link.href)
-                      ? "bg-[var(--color-surface)] text-[var(--color-text)]"
-                      : "text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface)]"
+                      ? "bg-[var(--color-bg)] text-[var(--color-text)]"
+                      : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]"
                   )}
                 >
-                  <link.icon className="h-4 w-4" />
                   {link.label}
                 </Link>
               ))}
             </div>
           </div>
 
-          {/* Right side */}
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             <div data-tour="debug-panel">
               <DebugToggle active={panelOpen} onClick={() => setPanelOpen(!panelOpen)} />
             </div>
 
             <button
-              className="p-1.5 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text)] hover:bg-[var(--color-surface)]"
+              type="button"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]"
               aria-label="Notifications"
             >
               <BellIcon className="h-5 w-5" />
@@ -80,22 +89,25 @@ export default function Navigation() {
             {session?.user && (
               <Dropdown
                 trigger={
-                  <button className="flex items-center gap-2 rounded-full focus:outline-none focus:ring-2 focus:ring-primary-500 focus:ring-offset-2">
+                  <button
+                    type="button"
+                    className="inline-flex h-8 items-center gap-1 rounded-md border border-transparent px-1.5 text-sm hover:border-[var(--color-border)]"
+                  >
                     <Avatar
                       name={session.user.name || session.user.email || "User"}
                       src={session.user.image}
                       size="sm"
                     />
+                    <ChevronDownIcon className="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
                   </button>
                 }
                 items={[
                   {
                     label: session.user.name || "Profile",
                     onClick: () => {},
-                    icon: <FolderIcon className="h-4 w-4" />,
                   },
                   {
-                    label: "Restart Tour",
+                    label: "Restart tour",
                     onClick: () => startTour(),
                   },
                   {
@@ -107,34 +119,29 @@ export default function Navigation() {
               />
             )}
 
-            {/* Mobile menu button */}
             <button
-              className="md:hidden p-1.5 rounded-md text-[var(--color-text-muted)] hover:text-[var(--color-text)]"
+              type="button"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)] md:hidden"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
               aria-label="Toggle menu"
             >
-              {mobileMenuOpen ? (
-                <XMarkIcon className="h-5 w-5" />
-              ) : (
-                <Bars3Icon className="h-5 w-5" />
-              )}
+              {mobileMenuOpen ? <XMarkIcon className="h-5 w-5" /> : <Bars3Icon className="h-5 w-5" />}
             </button>
           </div>
         </div>
 
-        {/* Mobile menu */}
         {mobileMenuOpen && (
-          <div className="md:hidden border-t border-[var(--color-border)] py-2">
+          <div className="border-t border-[var(--color-border)] py-2 md:hidden">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
                 onClick={() => setMobileMenuOpen(false)}
                 className={cn(
-                  "flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium",
+                  "flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium no-underline",
                   pathname.startsWith(link.href)
-                    ? "bg-[var(--color-surface)] text-[var(--color-text)]"
-                    : "text-[var(--color-text-muted)]"
+                    ? "bg-[var(--color-bg)] text-[var(--color-text)]"
+                    : "text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]"
                 )}
               >
                 <link.icon className="h-4 w-4" />

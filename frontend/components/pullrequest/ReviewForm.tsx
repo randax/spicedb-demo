@@ -38,42 +38,27 @@ export default function ReviewForm({ pullRequestId }: ReviewFormProps) {
   };
 
   return (
-    <Card header={<span className="text-sm font-semibold">Submit Review</span>}>
-      <div className="space-y-4">
+    <Card header={<span>Review changes</span>}>
+      <div className="space-y-3">
         <Textarea
           value={comment}
           onChange={(e) => setComment(e.target.value)}
-          placeholder="Leave a comment..."
-          rows={4}
+          placeholder="Write a review comment"
+          rows={5}
+          className="min-h-[140px]"
         />
-        <div className="flex items-center gap-2 justify-end">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={() => submitReview("commented")}
-            loading={loading}
-          >
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <Button variant="default" size="sm" onClick={() => submitReview("commented")} loading={loading}>
             <ChatBubbleLeftIcon className="h-4 w-4" />
             Comment
           </Button>
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => submitReview("approved")}
-            loading={loading}
-            className="bg-success-600 hover:bg-success-700"
-          >
+          <Button variant="primary" size="sm" onClick={() => submitReview("approved")} loading={loading}>
             <CheckIcon className="h-4 w-4" />
             Approve
           </Button>
-          <Button
-            variant="danger"
-            size="sm"
-            onClick={() => submitReview("changes_requested")}
-            loading={loading}
-          >
+          <Button variant="danger" size="sm" onClick={() => submitReview("changes_requested")} loading={loading}>
             <XMarkIcon className="h-4 w-4" />
-            Request Changes
+            Request changes
           </Button>
         </div>
       </div>

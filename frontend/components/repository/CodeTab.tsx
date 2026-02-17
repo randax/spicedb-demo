@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import type { RepositoryResponse, FileTreeNode, BranchResponse } from "@/types/api";
 import FileTree from "./FileTree";
 import FileViewer from "./FileViewer";
 import Select from "@/components/ui/Select";
 import EmptyState from "@/components/ui/EmptyState";
-import { CodeBracketIcon } from "@heroicons/react/24/outline";
+import { CodeBracketIcon, CodeBracketSquareIcon } from "@heroicons/react/24/outline";
 
 interface CodeTabProps {
   repository: RepositoryResponse;
@@ -17,27 +17,21 @@ interface CodeTabProps {
 export default function CodeTab({ repository, files, branches }: CodeTabProps) {
   const [currentRef, setCurrentRef] = useState(repository.defaultBranch || "main");
   const [currentPath, setCurrentPath] = useState<string | null>(null);
-  const [breadcrumbs, setBreadcrumbs] = useState<string[]>([]);
+
+  const breadcrumbs = useMemo(() => currentPath?.split("/").filter(Boolean) ?? [], [currentPath]);
 
   const handleFileClick = (node: FileTreeNode) => {
-    if (node.type === "DIRECTORY") {
-      setCurrentPath(node.path);
-      setBreadcrumbs(node.path.split("/").filter(Boolean));
-    } else {
-      setCurrentPath(node.path);
-      setBreadcrumbs(node.path.split("/").filter(Boolean));
-    }
+    setCurrentPath(node.path);
   };
 
   const handleBreadcrumbClick = (index: number) => {
     if (index < 0) {
       setCurrentPath(null);
-      setBreadcrumbs([]);
-    } else {
-      const path = breadcrumbs.slice(0, index + 1).join("/");
-      setCurrentPath(path);
-      setBreadcrumbs(breadcrumbs.slice(0, index + 1));
+      return;
     }
+
+    const path = breadcrumbs.slice(0, index + 1).join("/");
+    setCurrentPath(path);
   };
 
   if (files.length === 0) {
@@ -50,39 +44,50 @@ export default function CodeTab({ repository, files, branches }: CodeTabProps) {
     );
   }
 
-  return (
-    <div>
-      {/* Branch selector and breadcrumbs */}
-      <div className="flex items-center gap-3 mb-4">
-        <Select
-          value={currentRef}
-          onChange={(e) => setCurrentRef(e.target.value)}
-          className="w-48"
-        >
-          {branches.map((branch) => (
-            <option key={branch.name} value={branch.name}>
-              {branch.name}
-            </option>
-          ))}
-        </Select>
+  const selectedFile = currentPath ? files.find((f) => f.path === currentPath && f.type === "FILE") : null;
 
-        {breadcrumbs.length > 0 && (
-          <nav className="flex items-center gap-1 text-sm" aria-label="Breadcrumb">
+  return (
+    <div className="space-y-4">
+      <div className="card border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-4 py-3">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="relative">
+              <CodeBracketSquareIcon className="pointer-events-none absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--color-text-muted)]" />
+              <Select
+                value={currentRef}
+                onChange={(e) => setCurrentRef(e.target.value)}
+                className="w-56 pl-8"
+                aria-label="Select branch"
+              >
+                {branches.map((branch) => (
+                  <option key={branch.name} value={branch.name}>
+                    {branch.name}
+                    {branch.isDefault ? " (default)" : ""}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <span className="text-xs text-[var(--color-text-muted)]">{files.length} files</span>
+          </div>
+
+          <nav className="flex flex-wrap items-center gap-1 text-sm" aria-label="Path">
             <button
+              type="button"
               onClick={() => handleBreadcrumbClick(-1)}
-              className="text-primary-600 hover:underline"
+              className="rounded px-1 text-[var(--color-accent)] hover:underline"
             >
               {repository.name}
             </button>
             {breadcrumbs.map((crumb, index) => (
-              <span key={index} className="flex items-center gap-1">
-                <span className="text-[var(--color-text-muted)]">/</span>
+              <span key={`${crumb}-${index}`} className="flex items-center gap-1">
+                <span className="text-[var(--color-text-subtle)]">/</span>
                 <button
+                  type="button"
                   onClick={() => handleBreadcrumbClick(index)}
                   className={
                     index === breadcrumbs.length - 1
-                      ? "font-medium"
-                      : "text-primary-600 hover:underline"
+                      ? "rounded px-1 font-medium text-[var(--color-text)]"
+                      : "rounded px-1 text-[var(--color-accent)] hover:underline"
                   }
                 >
                   {crumb}
@@ -90,18 +95,13 @@ export default function CodeTab({ repository, files, branches }: CodeTabProps) {
               </span>
             ))}
           </nav>
-        )}
+        </div>
       </div>
 
-      {/* File tree or file viewer */}
-      {currentPath && files.find((f) => f.path === currentPath && f.type === "FILE") ? (
-        <FileViewer repositoryId={repository.id} filePath={currentPath} ref_={currentRef} />
+      {selectedFile ? (
+        <FileViewer repositoryId={repository.id} filePath={selectedFile.path} ref_={currentRef} />
       ) : (
-        <FileTree
-          files={files}
-          currentPath={currentPath || undefined}
-          onFileClick={handleFileClick}
-        />
+        <FileTree files={files} currentPath={currentPath || undefined} onFileClick={handleFileClick} />
       )}
     </div>
   );

@@ -9,7 +9,6 @@ import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import InviteMemberModal from "./InviteMemberModal";
-import { roleColors } from "@/lib/styles";
 import { PlusIcon, TrashIcon } from "@heroicons/react/24/outline";
 import toast from "react-hot-toast";
 

@@ -18,21 +18,22 @@ export default function PRTabs({ pullRequest, reviews, protectionRules }: PRTabs
   const [activeTab, setActiveTab] = useState("conversation");
 
   const tabs = [
-    { id: "conversation", label: "Conversation", count: reviews.length, icon: <ChatBubbleLeftRightIcon className="h-4 w-4" /> },
-    { id: "files", label: "Files Changed", icon: <DocumentDuplicateIcon className="h-4 w-4" /> },
+    {
+      id: "conversation",
+      label: "Conversation",
+      count: reviews.length,
+      icon: <ChatBubbleLeftRightIcon className="h-4 w-4" />,
+    },
+    { id: "files", label: "Files changed", icon: <DocumentDuplicateIcon className="h-4 w-4" /> },
     { id: "checks", label: "Checks", icon: <CheckCircleIcon className="h-4 w-4" /> },
   ];
 
   return (
     <div>
-      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} />
-      <div className="mt-6">
+      <Tabs tabs={tabs} activeTab={activeTab} onChange={setActiveTab} variant="underline" size="sm" />
+      <div className="mt-4">
         {activeTab === "conversation" && (
-          <ConversationTab
-            pullRequest={pullRequest}
-            reviews={reviews}
-            protectionRules={protectionRules}
-          />
+          <ConversationTab pullRequest={pullRequest} reviews={reviews} protectionRules={protectionRules} />
         )}
         {activeTab === "files" && <FilesChangedTab pullRequest={pullRequest} />}
         {activeTab === "checks" && <ChecksTab />}

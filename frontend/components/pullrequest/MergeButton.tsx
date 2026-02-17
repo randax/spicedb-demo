@@ -3,7 +3,12 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useApiClient } from "@/lib/use-api-client";
-import type { PullRequestResponse, ReviewResponse, BranchProtectionResponse, MergeStrategy } from "@/types/api";
+import type {
+  PullRequestResponse,
+  ReviewResponse,
+  BranchProtectionResponse,
+  MergeStrategy,
+} from "@/types/api";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import Card from "@/components/ui/Card";
@@ -24,9 +29,8 @@ export default function MergeButton({ pullRequest, reviews, protectionRules }: M
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loading, setLoading] = useState(false);
 
-  // Check merge eligibility
-  const approvalCount = reviews.filter((r) => r.status === "approved").length;
-  const hasChangesRequested = reviews.some((r) => r.status === "changes_requested");
+  const approvalCount = reviews.filter((review) => review.status === "approved").length;
+  const hasChangesRequested = reviews.some((review) => review.status === "changes_requested");
 
   let canMerge = true;
   let blockReason = "";
@@ -48,7 +52,7 @@ export default function MergeButton({ pullRequest, reviews, protectionRules }: M
     setLoading(true);
     try {
       await api.post(`/pulls/${pullRequest.id}/merge`, { mergeStrategy });
-      toast.success("Pull request merged!");
+      toast.success("Pull request merged");
       router.refresh();
     } catch {
       toast.error("Failed to merge pull request");
@@ -59,36 +63,35 @@ export default function MergeButton({ pullRequest, reviews, protectionRules }: M
   };
 
   return (
-    <Card>
-      <div className="flex items-center gap-3">
+    <Card
+      header={
+        <div className="flex items-center justify-between gap-2">
+          <span>{canMerge ? "This branch has no conflicts" : "This pull request cannot be merged yet"}</span>
+          {!canMerge && <span className="text-xs text-[var(--color-danger)]">{blockReason}</span>}
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
         <Select
           value={mergeStrategy}
           onChange={(e) => setMergeStrategy(e.target.value as MergeStrategy)}
-          className="w-40"
+          className="sm:w-48"
         >
-          <option value="merge">Merge commit</option>
+          <option value="merge">Create merge commit</option>
           <option value="squash">Squash and merge</option>
           <option value="rebase">Rebase and merge</option>
         </Select>
 
         {canMerge ? (
-          <Button
-            variant="primary"
-            onClick={() => setConfirmOpen(true)}
-            className="bg-success-600 hover:bg-success-700"
-          >
-            Merge Pull Request
+          <Button variant="primary" onClick={() => setConfirmOpen(true)}>
+            Merge pull request
           </Button>
         ) : (
           <Tooltip content={blockReason}>
             <Button variant="primary" disabled>
-              Merge Pull Request
+              Merge pull request
             </Button>
           </Tooltip>
-        )}
-
-        {!canMerge && (
-          <span className="text-xs text-danger-600">{blockReason}</span>
         )}
       </div>
 
@@ -96,9 +99,9 @@ export default function MergeButton({ pullRequest, reviews, protectionRules }: M
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         onConfirm={handleMerge}
-        title="Merge Pull Request"
+        title="Merge pull request"
         message={`Merge "${pullRequest.title}" into ${pullRequest.baseBranch} using ${mergeStrategy} strategy?`}
-        confirmLabel="Confirm Merge"
+        confirmLabel="Confirm merge"
         loading={loading}
       />
     </Card>

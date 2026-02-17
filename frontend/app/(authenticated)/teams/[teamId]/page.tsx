@@ -7,10 +7,11 @@ import TeamTabs from "@/components/team/TeamTabs";
 import { notFound } from "next/navigation";
 
 interface Props {
-  params: { teamId: string };
+  params: Promise<{ teamId: string }>;
 }
 
 export default async function TeamPage({ params }: Props) {
+  const { teamId } = await params;
   await requireAuth();
   const token = await getAccessToken();
 
@@ -19,11 +20,13 @@ export default async function TeamPage({ params }: Props) {
   let parentTeam: TeamResponse | null = null;
 
   try {
-    const teamRes = await serverApi.get<TeamResponse>(`/api/teams/${params.teamId}`, { token });
+    const teamRes = await serverApi.get<TeamResponse>(`/api/teams/${teamId}`, { token });
     team = teamRes.data;
 
     const [membersRes] = await Promise.all([
-      serverApi.get<TeamMemberResponse[]>(`/api/teams/${params.teamId}/members`, { token }).catch(() => ({ data: [] as TeamMemberResponse[] })),
+      serverApi
+        .get<TeamMemberResponse[]>(`/api/teams/${teamId}/members`, { token })
+        .catch(() => ({ data: [] as TeamMemberResponse[] })),
     ]);
     members = membersRes.data;
 

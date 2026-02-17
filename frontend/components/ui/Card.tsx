@@ -12,20 +12,18 @@ interface CardProps {
 
 export default function Card({ header, footer, className, bodyClassName, children }: CardProps) {
   return (
-    <div className={cn("card overflow-hidden", className)}>
+    <section className={cn("card overflow-hidden", className)}>
       {header && (
-        <div className="px-4 py-3 border-b border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="border-b border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-4 py-3 text-sm font-medium text-[var(--color-text)]">
           {header}
         </div>
       )}
-      <div className={cn("px-4 py-4", bodyClassName)}>
-        {children}
-      </div>
+      <div className={cn("px-4 py-4", bodyClassName)}>{children}</div>
       {footer && (
-        <div className="px-4 py-3 border-t border-[var(--color-border)] bg-[var(--color-surface)]">
+        <div className="border-t border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-4 py-3 text-sm">
           {footer}
         </div>
       )}
-    </div>
+    </section>
   );
 }

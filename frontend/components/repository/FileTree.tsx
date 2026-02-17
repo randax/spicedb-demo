@@ -10,52 +10,56 @@ interface FileTreeProps {
 }
 
 export default function FileTree({ files, currentPath, onFileClick }: FileTreeProps) {
-  // Filter to current directory level
-  const currentFiles = files.filter((f) => {
+  const currentFiles = files.filter((file) => {
     if (!currentPath) {
-      // Root level: show files with no directory separator
-      return !f.path.includes("/");
+      return !file.path.includes("/");
     }
-    // Show files directly inside currentPath
-    const relativePath = f.path.startsWith(currentPath + "/")
-      ? f.path.slice(currentPath.length + 1)
-      : null;
+
+    const relativePath = file.path.startsWith(`${currentPath}/`) ? file.path.slice(currentPath.length + 1) : null;
     return relativePath !== null && !relativePath.includes("/");
   });
 
-  // Sort: directories first, then alphabetical
   const sorted = [...currentFiles].sort((a, b) => {
-    if (a.type !== b.type) return a.type === "DIRECTORY" ? -1 : 1;
+    if (a.type !== b.type) {
+      return a.type === "DIRECTORY" ? -1 : 1;
+    }
     return a.name.localeCompare(b.name);
   });
 
   return (
     <div className="card overflow-hidden">
-      <table className="w-full text-sm">
+      <table className="w-full table-fixed text-sm">
+        <thead className="bg-[var(--color-bg-subtle)] text-xs font-medium text-[var(--color-text-muted)]">
+          <tr>
+            <th className="w-[55%] px-4 py-2 text-left">Name</th>
+            <th className="w-[30%] px-3 py-2 text-left hidden md:table-cell">Last commit</th>
+            <th className="w-[15%] px-4 py-2 text-right hidden md:table-cell">Updated</th>
+          </tr>
+        </thead>
         <tbody className="divide-y divide-[var(--color-border)]">
           {sorted.map((file) => (
-            <tr
-              key={file.path}
-              onClick={() => onFileClick(file)}
-              className="hover:bg-[var(--color-surface)] cursor-pointer"
-            >
-              <td className="px-4 py-2 w-8">
-                {file.type === "DIRECTORY" ? (
-                  <FolderIcon className="h-4 w-4 text-primary-500" />
-                ) : (
-                  <DocumentIcon className="h-4 w-4 text-[var(--color-text-muted)]" />
-                )}
+            <tr key={file.path} className="hover:bg-[var(--color-bg-subtle)]">
+              <td className="px-4 py-2.5">
+                <button
+                  type="button"
+                  onClick={() => onFileClick(file)}
+                  className="flex w-full items-center gap-2 text-left"
+                >
+                  {file.type === "DIRECTORY" ? (
+                    <FolderIcon className="h-4 w-4 shrink-0 text-[var(--color-accent)]" />
+                  ) : (
+                    <DocumentIcon className="h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
+                  )}
+                  <span className={file.type === "DIRECTORY" ? "font-medium text-[var(--color-accent)]" : "text-[var(--color-text)]"}>
+                    {file.name}
+                  </span>
+                </button>
               </td>
-              <td className="px-2 py-2">
-                <span className={file.type === "DIRECTORY" ? "text-primary-600 font-medium" : ""}>
-                  {file.name}
-                </span>
+              <td className="hidden truncate px-3 py-2.5 text-[var(--color-text-muted)] md:table-cell">
+                {file.lastCommitMessage || "-"}
               </td>
-              <td className="px-2 py-2 text-[var(--color-text-muted)] truncate max-w-xs hidden md:table-cell">
-                {file.lastCommitMessage}
-              </td>
-              <td className="px-4 py-2 text-[var(--color-text-subtle)] text-right whitespace-nowrap hidden md:table-cell">
-                {file.lastCommitDate}
+              <td className="hidden whitespace-nowrap px-4 py-2.5 text-right text-[var(--color-text-subtle)] md:table-cell">
+                {file.lastCommitDate || "-"}
               </td>
             </tr>
           ))}
