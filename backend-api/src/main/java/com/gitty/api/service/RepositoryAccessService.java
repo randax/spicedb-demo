@@ -231,6 +231,32 @@ public class RepositoryAccessService {
         return accessList;
     }
 
+    public List<RepositoryTeamCandidateResponse> listGrantableTeams(User user, UUID repoId) {
+        log.debug("Listing grantable teams for repository: repoId={}, userId={}", repoId, user.getId());
+
+        AuthorizationDecision decision = authorizationService.check(
+                user.getId().toString(), "manage_access", "repository", repoId.toString());
+
+        if (!decision.isAllowed()) {
+            throw new ForbiddenException(
+                    "You do not have permission to manage access for this repository.",
+                    "manage_access", "repository", repoId.toString(),
+                    "Only repository admins can grant access to teams.");
+        }
+
+        Repository repo = repositoryRepository.findById(repoId)
+                .orElseThrow(() -> new NotFoundException(
+                        "Repository not found: " + repoId,
+                        "repository", repoId.toString()));
+
+        List<Team> teams = teamRepository.findByOrganizationId(repo.getOrganization().getId());
+
+        return teams.stream()
+                .sorted(Comparator.comparing(Team::getName, String.CASE_INSENSITIVE_ORDER))
+                .map(team -> new RepositoryTeamCandidateResponse(team.getId(), team.getName()))
+                .toList();
+    }
+
     public void revokeTeamAccess(User user, UUID repoId, UUID teamId) {
         log.info("Revoking team access: repoId={}, teamId={}, userId={}", repoId, teamId, user.getId());
 

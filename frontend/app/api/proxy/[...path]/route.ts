@@ -10,6 +10,13 @@ async function proxyRequest(req: NextRequest, method: string) {
     return NextResponse.json({ error: "Unauthorized", message: "Authentication required" }, { status: 401 });
   }
 
+  if (session.error === "RefreshAccessTokenError") {
+    return NextResponse.json(
+      { error: "Unauthorized", message: "Session expired. Please log in again." },
+      { status: 401 }
+    );
+  }
+
   const path = req.nextUrl.pathname.replace("/api/proxy", "");
   const searchParams = req.nextUrl.searchParams.toString();
   const url = `${GITTY_API_URL}/api${path}${searchParams ? `?${searchParams}` : ""}`;
@@ -19,9 +26,13 @@ async function proxyRequest(req: NextRequest, method: string) {
   };
 
   const accessToken = session.accessToken;
-  if (accessToken) {
-    headers["Authorization"] = `Bearer ${accessToken}`;
+  if (!accessToken) {
+    return NextResponse.json(
+      { error: "Unauthorized", message: "No access token available. Please log in again." },
+      { status: 401 }
+    );
   }
+  headers["Authorization"] = `Bearer ${accessToken}`;
 
   // Forward debug mode header
   if (req.headers.get("X-Debug-Mode")) {

@@ -72,7 +72,11 @@ export default function SettingsTab({ repository }: SettingsTabProps) {
         <Card>
           <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             <FormField label="Repository name">
-              <Input value={repository.name} disabled className="bg-neutral-50" />
+              <Input
+                value={repository.name}
+                disabled
+                className="bg-[var(--color-bg-subtle)] text-[var(--color-text-muted)]"
+              />
             </FormField>
 
             <FormField label="Description" error={errors.description?.message}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import { clientApi, ApiError } from "@/lib/api-client";
 import { useDebug } from "@/lib/debug-context";
 import type { DebugInfo } from "@/types/api";
@@ -78,5 +78,8 @@ export function useApiClient() {
     [addCheck]
   );
 
-  return { get, post, patch, delete: del };
+  return useMemo(
+    () => ({ get, post, patch, delete: del }),
+    [get, post, patch, del]
+  );
 }

@@ -173,6 +173,11 @@ export interface RepositoryAccessResponse {
   accessLevel: string;
 }
 
+export interface RepositoryTeamCandidateResponse {
+  id: string;
+  name: string;
+}
+
 export type FileType = "FILE" | "DIRECTORY";
 
 export interface FileTreeNode {
@@ -189,6 +194,7 @@ export interface FileContentResponse {
   content: string;
   size: number;
   encoding: string;
+  binary: boolean;
 }
 
 export interface CommitResponse {

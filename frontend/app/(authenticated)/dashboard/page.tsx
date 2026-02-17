@@ -39,7 +39,7 @@ export default async function DashboardPage() {
       <PageHeader
         title={`Welcome, ${session.user?.name || "User"}`}
         description="Your organizations and repositories at a glance"
-        actions={<QuickActions />}
+        actions={<QuickActions organizations={organizations} />}
       />
 
       {/* Organizations */}

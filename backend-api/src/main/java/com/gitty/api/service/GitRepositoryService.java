@@ -25,7 +25,11 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
+import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
+import java.nio.charset.CodingErrorAction;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
@@ -216,9 +220,12 @@ public class GitRepositoryService {
 
                     ObjectLoader loader = repo.open(treeWalk.getObjectId(0));
                     byte[] bytes = loader.getBytes();
-                    String content = new String(bytes, StandardCharsets.UTF_8);
+                    if (isBinaryContent(bytes)) {
+                        return new FileContentResponse(filePath, "", loader.getSize(), "binary", true);
+                    }
 
-                    return new FileContentResponse(filePath, content, loader.getSize(), "utf-8");
+                    String content = decodeUtf8(bytes);
+                    return new FileContentResponse(filePath, content, loader.getSize(), "utf-8", false);
                 }
             }
         } catch (NotFoundException e) {
@@ -226,6 +233,39 @@ public class GitRepositoryService {
         } catch (IOException e) {
             log.error("Failed to get file content: org={}, repo={}, ref={}, path={}", orgName, repoName, ref, filePath, e);
             throw new RuntimeException("Failed to get file content", e);
+        }
+    }
+
+    private static boolean isBinaryContent(byte[] bytes) {
+        if (bytes.length == 0) {
+            return false;
+        }
+
+        for (byte b : bytes) {
+            if (b == 0) {
+                return true;
+            }
+        }
+
+        CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+                .onMalformedInput(CodingErrorAction.REPORT)
+                .onUnmappableCharacter(CodingErrorAction.REPORT);
+        try {
+            decoder.decode(ByteBuffer.wrap(bytes));
+            return false;
+        } catch (CharacterCodingException e) {
+            return true;
+        }
+    }
+
+    private static String decodeUtf8(byte[] bytes) {
+        try {
+            CharsetDecoder decoder = StandardCharsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT);
+            return decoder.decode(ByteBuffer.wrap(bytes)).toString();
+        } catch (CharacterCodingException e) {
+            return "";
         }
     }
 

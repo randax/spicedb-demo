@@ -3,6 +3,7 @@ package com.gitty.api.controller;
 import com.gitty.api.dto.repository.GrantTeamAccessRequest;
 import com.gitty.api.dto.repository.GrantUserAccessRequest;
 import com.gitty.api.dto.repository.RepositoryAccessResponse;
+import com.gitty.api.dto.repository.RepositoryTeamCandidateResponse;
 import com.gitty.api.entity.User;
 import com.gitty.api.security.SecurityContextHelper;
 import com.gitty.api.service.RepositoryAccessService;
@@ -58,6 +59,15 @@ public class RepositoryAccessController {
 
         List<RepositoryAccessResponse> accessList = repositoryAccessService.listAccess(user, repoId);
         return ResponseEntity.ok(accessList);
+    }
+
+    @GetMapping("/teams")
+    public ResponseEntity<List<RepositoryTeamCandidateResponse>> listGrantableTeams(@PathVariable UUID repoId) {
+        User user = SecurityContextHelper.getCurrentUser();
+        log.debug("GET /api/repositories/{}/access/teams - user={}", repoId, user.getId());
+
+        List<RepositoryTeamCandidateResponse> teams = repositoryAccessService.listGrantableTeams(user, repoId);
+        return ResponseEntity.ok(teams);
     }
 
     @DeleteMapping("/teams/{teamId}")

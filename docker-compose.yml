@@ -139,6 +139,7 @@ services:
       SPRING_DATASOURCE_PASSWORD: gitty_dev_password
       SPICEDB_ENDPOINT: spicedb:50051
       SPICEDB_PRESHARED_KEY: dev_spicedb_key
+      GIT_STORAGE_PATH: /var/gitty/repos
       ZITADEL_ISSUER: http://localhost:8082
       ZITADEL_INTERNAL_URL: http://zitadel-proxy
       ZITADEL_REDIRECT_URI: http://localhost:8080/login/oauth2/code/zitadel
@@ -162,6 +163,7 @@ services:
       - ./backend-api/src:/app/src
       - ./backend-api/target:/app/target
       - ./machinekey:/machinekey:ro
+      - git_repos:/var/gitty/repos
     command: ["sh", "-c", "if [ -f /machinekey/zitadel-app.env ]; then set -a; . /machinekey/zitadel-app.env; set +a; fi; exec mvn spring-boot:run"]
     networks:
       - gitty-network

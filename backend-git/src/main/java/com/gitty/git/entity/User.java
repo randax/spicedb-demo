@@ -19,16 +19,19 @@ import java.util.UUID;
 @NoArgsConstructor
 @AllArgsConstructor
 @Builder
+@ToString(onlyExplicitlyIncluded = true)
 public class User {
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
+    @ToString.Include
     private UUID id;
 
     @Column(name = "zitadel_id", nullable = false, unique = true)
     private String zitadelId;
 
     @Column(nullable = false, unique = true, length = 100)
+    @ToString.Include
     private String username;
 
     @Column(nullable = false)

@@ -1,6 +1,7 @@
 package com.gitty.git.repository;
 
 import com.gitty.git.entity.PersonalAccessToken;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -17,5 +18,6 @@ public interface PersonalAccessTokenRepository extends JpaRepository<PersonalAcc
 
     List<PersonalAccessToken> findByUserIdAndRevokedAtIsNull(UUID userId);
 
+    @EntityGraph(attributePaths = "user")
     Optional<PersonalAccessToken> findByTokenIdPrefixAndRevokedAtIsNull(String tokenIdPrefix);
 }

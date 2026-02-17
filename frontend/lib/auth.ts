@@ -1,5 +1,8 @@
 import { getServerSession, type NextAuthOptions } from "next-auth";
 
+const ZITADEL_PUBLIC_URL = process.env.NEXT_PUBLIC_ZITADEL_URL || "http://localhost:8082";
+const ZITADEL_SERVER_URL = process.env.ZITADEL_INTERNAL_URL || process.env.ZITADEL_ISSUER || ZITADEL_PUBLIC_URL;
+
 export const authOptions: NextAuthOptions = {
   providers: [
     {
@@ -10,7 +13,7 @@ export const authOptions: NextAuthOptions = {
       clientSecret: process.env.ZITADEL_CLIENT_SECRET,
       // Browser-facing URL (user redirects here)
       authorization: {
-        url: `${process.env.NEXT_PUBLIC_ZITADEL_URL || "http://localhost:8082"}/oauth/v2/authorize`,
+        url: `${ZITADEL_PUBLIC_URL}/oauth/v2/authorize`,
         params: {
           // Omit "openid" to prevent Zitadel from returning an id_token,
           // which would require JWKS verification (unreachable from container).
@@ -20,8 +23,8 @@ export const authOptions: NextAuthOptions = {
         },
       },
       // Server-side URLs (container-to-container via proxy)
-      token: `${process.env.ZITADEL_INTERNAL_URL || process.env.ZITADEL_ISSUER || "http://localhost:8082"}/oauth/v2/token`,
-      userinfo: `${process.env.ZITADEL_INTERNAL_URL || process.env.ZITADEL_ISSUER || "http://localhost:8082"}/oidc/v1/userinfo`,
+      token: `${ZITADEL_SERVER_URL}/oauth/v2/token`,
+      userinfo: `${ZITADEL_SERVER_URL}/oidc/v1/userinfo`,
       idToken: false,
       checks: ["state"],
       profile(profile) {
@@ -55,19 +58,16 @@ export const authOptions: NextAuthOptions = {
       // Access token has expired, try to refresh it
       if (token.refreshToken) {
         try {
-          const response = await fetch(
-            `${process.env.ZITADEL_INTERNAL_URL || process.env.ZITADEL_ISSUER}/oauth/v2/token`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/x-www-form-urlencoded" },
-              body: new URLSearchParams({
-                client_id: process.env.ZITADEL_CLIENT_ID!,
-                client_secret: process.env.ZITADEL_CLIENT_SECRET!,
-                grant_type: "refresh_token",
-                refresh_token: token.refreshToken as string,
-              }),
-            }
-          );
+          const response = await fetch(`${ZITADEL_SERVER_URL}/oauth/v2/token`, {
+            method: "POST",
+            headers: { "Content-Type": "application/x-www-form-urlencoded" },
+            body: new URLSearchParams({
+              client_id: process.env.ZITADEL_CLIENT_ID!,
+              client_secret: process.env.ZITADEL_CLIENT_SECRET!,
+              grant_type: "refresh_token",
+              refresh_token: token.refreshToken as string,
+            }),
+          });
 
           const tokens = await response.json();
           if (!response.ok) throw tokens;
