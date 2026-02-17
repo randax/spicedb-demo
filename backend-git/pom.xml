@@ -21,7 +21,7 @@
         <java.version>21</java.version>
         <authzed.version>0.10.0</authzed.version>
         <jgit.version>7.5.0.202512021534-r</jgit.version>
-        <grpc.version>1.53.0</grpc.version>
+        <grpc.version>1.54.2</grpc.version>
     </properties>
 
     <dependencies>
