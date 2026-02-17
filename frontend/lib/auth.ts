@@ -1,7 +1,6 @@
-import NextAuth from "next-auth";
-import type { NextAuthConfig } from "next-auth";
+import { getServerSession, type NextAuthOptions } from "next-auth";
 
-export const authConfig: NextAuthConfig = {
+export const authOptions: NextAuthOptions = {
   providers: [
     {
       id: "zitadel",
@@ -13,14 +12,17 @@ export const authConfig: NextAuthConfig = {
       authorization: {
         url: `${process.env.NEXT_PUBLIC_ZITADEL_URL || "http://localhost:8082"}/oauth/v2/authorize`,
         params: {
-          scope: "openid profile email",
+          // Omit "openid" to prevent Zitadel from returning an id_token,
+          // which would require JWKS verification (unreachable from container).
+          // Profile data is fetched from the userinfo endpoint instead.
+          scope: "profile email offline_access",
           response_type: "code",
         },
       },
       // Server-side URLs (container-to-container via proxy)
       token: `${process.env.ZITADEL_INTERNAL_URL || process.env.ZITADEL_ISSUER || "http://localhost:8082"}/oauth/v2/token`,
       userinfo: `${process.env.ZITADEL_INTERNAL_URL || process.env.ZITADEL_ISSUER || "http://localhost:8082"}/oidc/v1/userinfo`,
-      issuer: process.env.ZITADEL_ISSUER || "http://localhost:8082",
+      idToken: false,
       checks: ["state"],
       profile(profile) {
         return {
@@ -85,9 +87,11 @@ export const authConfig: NextAuthConfig = {
     },
     async session({ session, token }) {
       if (token) {
-        session.user.id = token.userId as string;
-        (session as Record<string, unknown>).accessToken = token.accessToken;
-        (session as Record<string, unknown>).error = token.error;
+        if (session.user) {
+          session.user.id = token.userId;
+        }
+        session.accessToken = token.accessToken as string | undefined;
+        session.error = token.error as string | undefined;
       }
       return session;
     },
@@ -103,4 +107,6 @@ export const authConfig: NextAuthConfig = {
   },
 };
 
-export const { handlers, auth, signIn, signOut } = NextAuth(authConfig);
+export async function auth() {
+  return getServerSession(authOptions);
+}

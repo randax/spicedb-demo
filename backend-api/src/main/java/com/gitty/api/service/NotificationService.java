@@ -25,7 +25,7 @@ public class NotificationService {
         String destination = "/topic/repository/" + pr.getRepository().getId() + "/prs";
         Map<String, Object> event = buildEvent("pr_created", pr);
         log.debug("Sending PR created notification: destination={}, prId={}", destination, pr.getId());
-        messagingTemplate.convertAndSend(destination, event);
+        messagingTemplate.convertAndSend(destination, (Object) event);
     }
 
     public void notifyReviewSubmitted(PullRequest pr, PRReview review) {
@@ -41,11 +41,11 @@ public class NotificationService {
                 "timestamp", Instant.now().toString()
         );
         log.debug("Sending review notification: destination={}, prId={}", userDestination, pr.getId());
-        messagingTemplate.convertAndSend(userDestination, event);
+        messagingTemplate.convertAndSend(userDestination, (Object) event);
 
         // Also notify the repository topic
         String repoDestination = "/topic/repository/" + pr.getRepository().getId() + "/prs";
-        messagingTemplate.convertAndSend(repoDestination, Map.of(
+        messagingTemplate.convertAndSend(repoDestination, (Object) Map.of(
                 "type", "review_submitted",
                 "pullRequestId", pr.getId().toString(),
                 "prNumber", pr.getPrNumber(),
@@ -57,18 +57,18 @@ public class NotificationService {
         String destination = "/topic/repository/" + pr.getRepository().getId() + "/prs";
         Map<String, Object> event = buildEvent("pr_merged", pr);
         log.debug("Sending PR merged notification: destination={}, prId={}", destination, pr.getId());
-        messagingTemplate.convertAndSend(destination, event);
+        messagingTemplate.convertAndSend(destination, (Object) event);
 
         // Notify the PR author
         String userDestination = "/queue/user/" + pr.getAuthor().getId() + "/notifications";
-        messagingTemplate.convertAndSend(userDestination, event);
+        messagingTemplate.convertAndSend(userDestination, (Object) event);
     }
 
     public void notifyPRClosed(PullRequest pr) {
         String destination = "/topic/repository/" + pr.getRepository().getId() + "/prs";
         Map<String, Object> event = buildEvent("pr_closed", pr);
         log.debug("Sending PR closed notification: destination={}, prId={}", destination, pr.getId());
-        messagingTemplate.convertAndSend(destination, event);
+        messagingTemplate.convertAndSend(destination, (Object) event);
     }
 
     public void notifyReviewDismissed(PullRequest pr, PRReview review) {
@@ -80,7 +80,7 @@ public class NotificationService {
                 "timestamp", Instant.now().toString()
         );
         log.debug("Sending review dismissed notification: prId={}, reviewerId={}", pr.getId(), review.getReviewer().getId());
-        messagingTemplate.convertAndSend(userDestination, event);
+        messagingTemplate.convertAndSend(userDestination, (Object) event);
     }
 
     private Map<String, Object> buildEvent(String type, PullRequest pr) {

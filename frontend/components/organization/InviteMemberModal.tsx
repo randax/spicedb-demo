@@ -1,9 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { inviteMemberSchema, type InviteMemberFormData } from "@/lib/validators";
 import { useApiClient } from "@/lib/use-api-client";
 import type { OrganizationMemberResponse, OrganizationRole, UserResponse } from "@/types/api";
 import Modal from "@/components/ui/Modal";
@@ -12,14 +9,6 @@ import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import FormField from "@/components/ui/FormField";
 import toast from "react-hot-toast";
-
-// Narrow zod schema for invitation form
-const formSchema = inviteMemberSchema;
-
-interface InviteMemberFormData {
-  userIds: string[];
-  role: OrganizationRole;
-}
 
 interface InviteMemberModalProps {
   open: boolean;

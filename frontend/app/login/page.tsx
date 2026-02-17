@@ -1,6 +1,7 @@
 import { redirect } from "next/navigation";
-import { auth, signIn } from "@/lib/auth";
+import { auth } from "@/lib/auth";
 import { CodeBracketIcon } from "@heroicons/react/24/outline";
+import LoginButton from "./LoginButton";
 
 export default async function LoginPage() {
   const session = await auth();
@@ -21,19 +22,7 @@ export default async function LoginPage() {
         </div>
 
         <div className="card p-6">
-          <form
-            action={async () => {
-              "use server";
-              await signIn("zitadel", { redirectTo: "/dashboard" });
-            }}
-          >
-            <button
-              type="submit"
-              className="w-full btn-primary py-2.5 text-sm font-medium rounded-md"
-            >
-              Sign in with Zitadel
-            </button>
-          </form>
+          <LoginButton />
 
           <div className="mt-4 text-center">
             <p className="text-xs text-[var(--color-text-muted)]">

@@ -1,6 +1,3 @@
-"use client";
-
-import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { ExclamationCircleIcon } from "@heroicons/react/24/outline";
 import Button from "@/components/ui/Button";
@@ -24,9 +21,15 @@ const errorMessages: Record<string, { title: string; description: string }> = {
   },
 };
 
-export default function AuthErrorPage() {
-  const searchParams = useSearchParams();
-  const errorType = searchParams.get("error") || "Default";
+interface AuthErrorPageProps {
+  searchParams: Promise<{
+    error?: string;
+  }>;
+}
+
+export default async function AuthErrorPage({ searchParams }: AuthErrorPageProps) {
+  const params = await searchParams;
+  const errorType = params.error || "Default";
   const errorInfo = errorMessages[errorType] || errorMessages.Default;
 
   return (

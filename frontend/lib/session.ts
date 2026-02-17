@@ -16,7 +16,7 @@ export async function requireAuth() {
 export async function getAccessToken(): Promise<string | null> {
   const session = await auth();
   if (!session) return null;
-  return (session as Record<string, unknown>).accessToken as string | null;
+  return session.accessToken ?? null;
 }
 
 export async function getCurrentUserId(): Promise<string | null> {

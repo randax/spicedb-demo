@@ -18,7 +18,7 @@ async function proxyRequest(req: NextRequest, method: string) {
     "Content-Type": "application/json",
   };
 
-  const accessToken = (session as Record<string, unknown>).accessToken as string;
+  const accessToken = session.accessToken;
   if (accessToken) {
     headers["Authorization"] = `Bearer ${accessToken}`;
   }
@@ -95,6 +95,10 @@ export async function POST(req: NextRequest) {
 
 export async function PATCH(req: NextRequest) {
   return proxyRequest(req, "PATCH");
+}
+
+export async function PUT(req: NextRequest) {
+  return proxyRequest(req, "PUT");
 }
 
 export async function DELETE(req: NextRequest) {

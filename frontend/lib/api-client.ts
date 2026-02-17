@@ -145,6 +145,8 @@ export const serverApi = {
     request<T>("GET", path, options),
   post: <T>(path: string, body: unknown, options: ApiOptions = {}) =>
     request<T>("POST", path, { ...options, body }),
+  put: <T>(path: string, body: unknown, options: ApiOptions = {}) =>
+    request<T>("PUT", path, { ...options, body }),
   patch: <T>(path: string, body: unknown, options: ApiOptions = {}) =>
     request<T>("PATCH", path, { ...options, body }),
   delete: <T>(path: string, options: ApiOptions = {}) =>
@@ -157,6 +159,8 @@ export const clientApi = {
     clientRequest<T>("GET", path, options),
   post: <T>(path: string, body: unknown, options?: { signal?: AbortSignal }) =>
     clientRequest<T>("POST", path, { ...options, body }),
+  put: <T>(path: string, body: unknown, options?: { signal?: AbortSignal }) =>
+    clientRequest<T>("PUT", path, { ...options, body }),
   patch: <T>(path: string, body: unknown, options?: { signal?: AbortSignal }) =>
     clientRequest<T>("PATCH", path, { ...options, body }),
   delete: <T>(path: string, options?: { signal?: AbortSignal }) =>
