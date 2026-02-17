@@ -34,9 +34,17 @@ management:
     health:
       show-details: always
 
+spicedb:
+  endpoint: ${SPICEDB_ENDPOINT:localhost:50051}
+  preshared-key: ${SPICEDB_PRESHARED_KEY:dev_spicedb_key}
+
 logging:
   level:
     root: INFO
     com.gitty.git: DEBUG
+    com.gitty.git.spicedb: DEBUG
+    com.gitty.git.security: DEBUG
+    io.grpc: INFO
+    org.springframework.security: INFO
   pattern:
-    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] [%X{correlationId}] %-5level %logger{36} - %msg%n"

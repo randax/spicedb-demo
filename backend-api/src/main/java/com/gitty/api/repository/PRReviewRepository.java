@@ -16,4 +16,6 @@ public interface PRReviewRepository extends JpaRepository<PRReview, UUID> {
     List<PRReview> findByReviewerId(UUID reviewerId);
 
     List<PRReview> findByPullRequestIdAndStatus(UUID pullRequestId, PRReviewStatus status);
+
+    long countByPullRequestIdAndStatus(UUID pullRequestId, PRReviewStatus status);
 }

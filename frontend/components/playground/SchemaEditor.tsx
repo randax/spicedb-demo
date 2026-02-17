@@ -1,0 +1,248 @@
+"use client";
+
+import { useState, useEffect, useCallback, useRef } from "react";
+import dynamic from "next/dynamic";
+import useSWR, { mutate as globalMutate } from "swr";
+import toast from "react-hot-toast";
+import { cn } from "@/lib/styles";
+import { swrFetcher } from "@/lib/api-client";
+import { applySchema, validateSchema, saveVersion } from "@/lib/playground-api";
+import { calculateDiff } from "@/lib/diff-utils";
+import SchemaToolbar from "./SchemaToolbar";
+import SaveVersionModal from "./SaveVersionModal";
+import ApplyConfirmDialog from "./ApplyConfirmDialog";
+import type { SchemaResponse, SchemaValidationResponse } from "@/types/playground";
+
+const MonacoEditor = dynamic(() => import("@monaco-editor/react"), { ssr: false });
+
+export default function SchemaEditor() {
+  const { data: schemaData, mutate } = useSWR<SchemaResponse>(
+    "/playground/schema",
+    swrFetcher
+  );
+
+  const [editorContent, setEditorContent] = useState("");
+  const [validationResult, setValidationResult] = useState<SchemaValidationResponse | null>(null);
+  const [isApplying, setIsApplying] = useState(false);
+  const [isValidating, setIsValidating] = useState(false);
+  const [showSaveModal, setShowSaveModal] = useState(false);
+  const [showDiff, setShowDiff] = useState(false);
+  const [showApplyConfirm, setShowApplyConfirm] = useState(false);
+  const editorRef = useRef<unknown>(null);
+
+  useEffect(() => {
+    if (schemaData?.schemaContent && !editorContent) {
+      setEditorContent(schemaData.schemaContent);
+    }
+  }, [schemaData, editorContent]);
+
+  // Auto-save draft to localStorage
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (editorContent) {
+        localStorage.setItem("playground-schema-draft", editorContent);
+      }
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [editorContent]);
+
+  const handleValidate = useCallback(async () => {
+    setIsValidating(true);
+    try {
+      const result = await validateSchema(editorContent);
+      setValidationResult(result);
+      if (result.valid) {
+        toast.success("Schema is valid");
+      } else {
+        toast.error(`Schema has ${result.errors.length} error(s)`);
+      }
+    } catch (err) {
+      toast.error("Validation failed: " + (err instanceof Error ? err.message : "Unknown error"));
+    } finally {
+      setIsValidating(false);
+    }
+  }, [editorContent]);
+
+  const handleApplyClick = useCallback(async () => {
+    // First validate, then show confirmation dialog
+    setIsValidating(true);
+    try {
+      const result = await validateSchema(editorContent);
+      setValidationResult(result);
+      if (!result.valid) {
+        toast.error(`Schema has ${result.errors.length} error(s) - fix before applying`);
+        return;
+      }
+      setShowApplyConfirm(true);
+    } catch (err) {
+      toast.error("Validation failed: " + (err instanceof Error ? err.message : "Unknown error"));
+    } finally {
+      setIsValidating(false);
+    }
+  }, [editorContent]);
+
+  const handleApplyConfirm = useCallback(async () => {
+    setIsApplying(true);
+    try {
+      await applySchema(editorContent);
+      await mutate();
+      await globalMutate('/playground/schema/versions');
+      setValidationResult(null);
+      setShowApplyConfirm(false);
+      toast.success("Schema applied successfully");
+    } catch (err) {
+      toast.error("Failed to apply schema: " + (err instanceof Error ? err.message : "Unknown error"));
+    } finally {
+      setIsApplying(false);
+    }
+  }, [editorContent, mutate]);
+
+  const handleSaveVersion = useCallback(
+    async (name: string, description?: string) => {
+      try {
+        await saveVersion({ name, description });
+        toast.success("Version saved");
+        setShowSaveModal(false);
+      } catch (err) {
+        toast.error("Failed to save version: " + (err instanceof Error ? err.message : "Unknown error"));
+      }
+    },
+    []
+  );
+
+  const handleEditorMount = useCallback((editor: unknown, monaco: unknown) => {
+    editorRef.current = editor;
+    const m = monaco as {
+      languages: {
+        register: (lang: { id: string }) => void;
+        setMonarchTokensProvider: (id: string, tokens: unknown) => void;
+      };
+    };
+
+    // Register SpiceDB language
+    m.languages.register({ id: "spicedb" });
+    m.languages.setMonarchTokensProvider("spicedb", {
+      keywords: ["definition", "relation", "permission", "caveat"],
+      operators: ["+", "-", "|", "->", "#", "&"],
+      tokenizer: {
+        root: [
+          [/\/\/.*$/, "comment"],
+          [
+            /[a-zA-Z_]\w*/,
+            {
+              cases: {
+                "@keywords": "keyword",
+                "@default": "identifier",
+              },
+            },
+          ],
+          [/[{}()]/, "delimiter.bracket"],
+          [/[+\-|#]/, "operator"],
+          [/->/, "operator"],
+          [/:/, "delimiter"],
+          [/\*/, "operator"],
+        ],
+      },
+    });
+  }, []);
+
+  const hasChanges = schemaData?.schemaContent !== editorContent;
+  const hasValidationErrors = validationResult !== null && !validationResult.valid;
+
+  return (
+    <div className="flex flex-col h-full">
+      <SchemaToolbar
+        onApply={handleApplyClick}
+        onValidate={handleValidate}
+        onSaveVersion={() => setShowSaveModal(true)}
+        onShowDiff={() => setShowDiff(!showDiff)}
+        isApplying={isApplying}
+        isValidating={isValidating}
+        hasChanges={hasChanges}
+        hasValidationErrors={hasValidationErrors}
+        currentVersion={schemaData?.currentVersion || "unknown"}
+      />
+
+      <div className="flex-1 relative">
+        {showDiff && schemaData?.schemaContent ? (
+          <div className="h-full overflow-auto p-4 font-mono text-xs">
+            <div className="mb-2 text-sm font-semibold text-[var(--color-text-muted)]">
+              Diff (current vs. editor)
+            </div>
+            {(() => {
+              const diffLines = calculateDiff(schemaData.schemaContent, editorContent);
+              return diffLines.map((line, i) => (
+                <div
+                  key={i}
+                  className={cn(
+                    "px-2 py-0.5",
+                    line.type === "added" && "bg-success-50 text-success-800",
+                    line.type === "removed" && "bg-danger-50 text-danger-800",
+                    line.type === "unchanged" && "text-[var(--color-text-muted)]"
+                  )}
+                >
+                  <span className="select-none mr-2 opacity-50">
+                    {line.type === "added" ? "+" : line.type === "removed" ? "-" : " "}
+                  </span>
+                  {line.text || "\u00A0"}
+                </div>
+              ));
+            })()}
+          </div>
+        ) : (
+          <MonacoEditor
+            height="100%"
+            defaultLanguage="spicedb"
+            theme="vs-dark"
+            value={editorContent}
+            onChange={(value) => setEditorContent(value || "")}
+            onMount={handleEditorMount}
+            options={{
+              minimap: { enabled: true },
+              lineNumbers: "on",
+              fontSize: 13,
+              fontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+              scrollBeyondLastLine: false,
+              automaticLayout: true,
+              tabSize: 4,
+              wordWrap: "off",
+              folding: true,
+            }}
+          />
+        )}
+      </div>
+
+      {/* Validation Errors Panel */}
+      {validationResult && !validationResult.valid && (
+        <div className="border-t border-[var(--color-border)] bg-danger-50 px-4 py-2 max-h-32 overflow-auto">
+          <h4 className="text-xs font-semibold text-danger-800 mb-1">
+            Validation Errors ({validationResult.errors.length})
+          </h4>
+          {validationResult.errors.map((error, i) => (
+            <div key={i} className="text-xs text-danger-700 py-0.5">
+              {error.line && <span className="font-mono mr-2">Line {error.line}:</span>}
+              {error.message}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {showSaveModal && (
+        <SaveVersionModal
+          onSave={handleSaveVersion}
+          onClose={() => setShowSaveModal(false)}
+        />
+      )}
+
+      {showApplyConfirm && schemaData?.schemaContent && (
+        <ApplyConfirmDialog
+          currentSchema={schemaData.schemaContent}
+          newSchema={editorContent}
+          isApplying={isApplying}
+          onConfirm={handleApplyConfirm}
+          onCancel={() => setShowApplyConfirm(false)}
+        />
+      )}
+    </div>
+  );
+}

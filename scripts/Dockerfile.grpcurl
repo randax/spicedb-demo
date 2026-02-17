@@ -1,0 +1,3 @@
+FROM fullstorydev/grpcurl:latest AS grpcurl
+FROM alpine:latest
+COPY --from=grpcurl /bin/grpcurl /usr/local/bin/grpcurl

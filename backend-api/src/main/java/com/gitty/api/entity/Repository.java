@@ -36,10 +36,12 @@ public class Repository {
     private String description;
 
     @Column(nullable = false, length = 20)
-    private RepositoryVisibility visibility;
+    @Builder.Default
+    private RepositoryVisibility visibility = RepositoryVisibility.PUBLIC;
 
     @Column(name = "default_branch", nullable = false)
-    private String defaultBranch;
+    @Builder.Default
+    private String defaultBranch = "main";
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)

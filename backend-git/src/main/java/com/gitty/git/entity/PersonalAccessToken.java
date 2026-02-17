@@ -32,6 +32,9 @@ public class PersonalAccessToken {
     @Column(name = "token_hash", nullable = false)
     private String tokenHash;
 
+    @Column(name = "token_id_prefix")
+    private String tokenIdPrefix;
+
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;

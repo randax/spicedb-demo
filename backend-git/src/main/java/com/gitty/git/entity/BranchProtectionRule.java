@@ -33,16 +33,20 @@ public class BranchProtectionRule {
     private String branchPattern;
 
     @Column(name = "require_pull_request", nullable = false)
-    private Boolean requirePullRequest;
+    @Builder.Default
+    private Boolean requirePullRequest = true;
 
     @Column(name = "required_approvals", nullable = false)
-    private Integer requiredApprovals;
+    @Builder.Default
+    private Integer requiredApprovals = 1;
 
     @Column(name = "require_code_owner_approval", nullable = false)
-    private Boolean requireCodeOwnerApproval;
+    @Builder.Default
+    private Boolean requireCodeOwnerApproval = false;
 
     @Column(name = "require_status_checks", nullable = false)
-    private Boolean requireStatusChecks;
+    @Builder.Default
+    private Boolean requireStatusChecks = false;
 
     @CreatedDate
     @Column(name = "created_at", nullable = false, updatable = false)
