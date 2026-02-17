@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # =============================================
 # Initialize Git Repositories for Gitty Demo
 # =============================================
@@ -6,7 +6,7 @@
 # commit history, branches, and CODEOWNERS files.
 # =============================================
 
-set -euo pipefail
+set -eu
 
 REPO_BASE="${GIT_REPO_PATH:-/var/gitty/repos}"
 SEED_FLAG="${REPO_BASE}/.git_repos_initialized"
@@ -29,7 +29,9 @@ make_commit() {
     local author_email="$3"
     local days_ago="$4"
     local date
-    date=$(date -d "-${days_ago} days" '+%Y-%m-%dT12:00:00' 2>/dev/null || date -v "-${days_ago}d" '+%Y-%m-%dT12:00:00')
+    local now_epoch
+    now_epoch=$(date +%s)
+    date=$(date -d "@$((now_epoch - days_ago * 86400))" '+%Y-%m-%dT12:00:00')
 
     GIT_AUTHOR_NAME="$author_name" \
     GIT_AUTHOR_EMAIL="$author_email" \
@@ -186,6 +188,7 @@ JAVA
     make_commit "Implement user service" "Bob Builder" "bob@acme.com" 58
 
     # Commit 5: Add tests
+    mkdir -p src/test/java/com/acme/api/auth
     cat > src/test/java/com/acme/api/auth/AuthServiceTest.java << 'JAVA'
 package com.acme.api.auth;
 
@@ -608,7 +611,7 @@ EOF
     git add README.md
     make_commit "Initial commit" "Eve Evans" "eve@techstart.io" 60
 
-    mkdir -p src/screens src/components src/services
+    mkdir -p src/screens src/components src/services/auth src/services/payment
     cat > CODEOWNERS << 'EOF'
 # Default owners
 * @techstart/engineering

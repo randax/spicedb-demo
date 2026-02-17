@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/bin/sh
 # =============================================
 # Seed SpiceDB Relationships for Gitty Demo
 # =============================================
@@ -7,7 +7,13 @@
 # Uses TOUCH operation for idempotency.
 # =============================================
 
-set -euo pipefail
+set -eu
+
+# Allow disabling seeding via env var for step-by-step demo mode
+if [ "${SEED_SPICEDB:-true}" = "false" ]; then
+    echo "[seed-spicedb] Seeding disabled (SEED_SPICEDB=false). Skipping."
+    exit 0
+fi
 
 SPICEDB_ENDPOINT="${SPICEDB_ENDPOINT:-spicedb:50051}"
 SPICEDB_KEY="${SPICEDB_PRESHARED_KEY:-dev_spicedb_key}"
@@ -37,9 +43,9 @@ write_rel() {
 
     local subject_ref
     if [ -n "$subject_relation" ]; then
-        subject_ref="\"subjectReference\": {\"object\": {\"objectType\": \"${subject_type}\", \"objectId\": \"${subject_id}\"}, \"optionalRelation\": \"${subject_relation}\"}"
+        subject_ref="\"subject\": {\"object\": {\"objectType\": \"${subject_type}\", \"objectId\": \"${subject_id}\"}, \"optionalRelation\": \"${subject_relation}\"}"
     else
-        subject_ref="\"subjectReference\": {\"object\": {\"objectType\": \"${subject_type}\", \"objectId\": \"${subject_id}\"}}"
+        subject_ref="\"subject\": {\"object\": {\"objectType\": \"${subject_type}\", \"objectId\": \"${subject_id}\"}}"
     fi
 
     grpcurl -plaintext \
@@ -180,18 +186,19 @@ echo "[seed-spicedb] Seeding branch protection relationships..."
 # =============================================
 # Branch Protection Relationships
 # =============================================
-# Platform team as allowed_pusher for backend-api:main
-write_rel "branch" "d4000000-0000-0000-0000-000000000001:main" "repository" "repository" "d4000000-0000-0000-0000-000000000001"
-write_rel "branch" "d4000000-0000-0000-0000-000000000001:main" "allowed_pusher" "team" "c3000000-0000-0000-0000-000000000003" "effective_member"  # platform can push to main
+# Branch protection rule IDs match V3 seed data (branch_protection_rules table)
+# backend-api main rule
+write_rel "branch" "180b0000-0000-0000-0000-000000000001" "repository" "repository" "d4000000-0000-0000-0000-000000000001"
+write_rel "branch" "180b0000-0000-0000-0000-000000000001" "allowed_pusher" "team" "c3000000-0000-0000-0000-000000000003" "effective_member"  # platform can push to main
 
-# frontend-app:main branch
-write_rel "branch" "d4000000-0000-0000-0000-000000000002:main" "repository" "repository" "d4000000-0000-0000-0000-000000000002"
+# frontend-app main rule
+write_rel "branch" "180b0000-0000-0000-0000-000000000003" "repository" "repository" "d4000000-0000-0000-0000-000000000002"
 
-# mobile-app:main branch
-write_rel "branch" "d4000000-0000-0000-0000-000000000004:main" "repository" "repository" "d4000000-0000-0000-0000-000000000004"
+# mobile-app main rule
+write_rel "branch" "180b0000-0000-0000-0000-000000000004" "repository" "repository" "d4000000-0000-0000-0000-000000000004"
 
-# community-tools:main branch
-write_rel "branch" "d4000000-0000-0000-0000-000000000006:main" "repository" "repository" "d4000000-0000-0000-0000-000000000006"
+# community-tools main rule
+write_rel "branch" "180b0000-0000-0000-0000-000000000005" "repository" "repository" "d4000000-0000-0000-0000-000000000006"
 
 echo "[seed-spicedb] SpiceDB relationship seeding complete!"
 touch "$SEED_FLAG"

@@ -10,6 +10,7 @@ spring:
   flyway:
     enabled: true
     baseline-on-migrate: true
+    baseline-version: 0
     locations: classpath:db/migration
     validate-on-migrate: true
   jpa:
@@ -32,12 +33,14 @@ spring:
             redirect-uri: ${ZITADEL_REDIRECT_URI:http://localhost:8080/login/oauth2/code/zitadel}
         provider:
           zitadel:
-            issuer-uri: ${ZITADEL_ISSUER:http://localhost:8082}
+            authorization-uri: ${ZITADEL_ISSUER:http://localhost:8082}/oauth/v2/authorize
+            token-uri: ${ZITADEL_INTERNAL_URL:${ZITADEL_ISSUER:http://localhost:8082}}/oauth/v2/token
+            jwk-set-uri: ${ZITADEL_INTERNAL_URL:${ZITADEL_ISSUER:http://localhost:8082}}/oauth/v2/keys
+            user-info-uri: ${ZITADEL_INTERNAL_URL:${ZITADEL_ISSUER:http://localhost:8082}}/oidc/v1/userinfo
             user-name-attribute: preferred_username
       resourceserver:
         jwt:
-          issuer-uri: ${ZITADEL_ISSUER:http://localhost:8082}
-          jwk-set-uri: ${ZITADEL_JWK_SET_URI:${ZITADEL_ISSUER:http://localhost:8082}/oauth/v2/keys}
+          jwk-set-uri: ${ZITADEL_INTERNAL_URL:${ZITADEL_ISSUER:http://localhost:8082}}/oauth/v2/keys
   session:
     timeout: 30m
 

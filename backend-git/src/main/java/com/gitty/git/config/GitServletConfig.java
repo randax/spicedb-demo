@@ -36,11 +36,11 @@ public class GitServletConfig {
         gitServlet.setUploadPackFactory(uploadPackFactory);
         gitServlet.setReceivePackFactory(receivePackFactory);
 
-        ServletRegistrationBean<GitServlet> registration = new ServletRegistrationBean<>(gitServlet, "/*/*.git/*");
+        ServletRegistrationBean<GitServlet> registration = new ServletRegistrationBean<>(gitServlet, "/repos/*");
         registration.setLoadOnStartup(1);
         registration.setName("gitServlet");
 
-        log.info("JGit servlet configured with URL pattern: /*/*.git/*");
+        log.info("JGit servlet configured with URL pattern: /repos/*");
         return registration;
     }
 }

@@ -6,15 +6,22 @@ export const authConfig: NextAuthConfig = {
     {
       id: "zitadel",
       name: "Zitadel",
-      type: "oidc",
-      issuer: process.env.ZITADEL_ISSUER,
+      type: "oauth",
       clientId: process.env.ZITADEL_CLIENT_ID,
       clientSecret: process.env.ZITADEL_CLIENT_SECRET,
+      // Browser-facing URL (user redirects here)
       authorization: {
+        url: `${process.env.NEXT_PUBLIC_ZITADEL_URL || "http://localhost:8082"}/oauth/v2/authorize`,
         params: {
           scope: "openid profile email",
+          response_type: "code",
         },
       },
+      // Server-side URLs (container-to-container via proxy)
+      token: `${process.env.ZITADEL_INTERNAL_URL || process.env.ZITADEL_ISSUER || "http://localhost:8082"}/oauth/v2/token`,
+      userinfo: `${process.env.ZITADEL_INTERNAL_URL || process.env.ZITADEL_ISSUER || "http://localhost:8082"}/oidc/v1/userinfo`,
+      issuer: process.env.ZITADEL_ISSUER || "http://localhost:8082",
+      checks: ["state"],
       profile(profile) {
         return {
           id: profile.sub,
@@ -47,7 +54,7 @@ export const authConfig: NextAuthConfig = {
       if (token.refreshToken) {
         try {
           const response = await fetch(
-            `${process.env.ZITADEL_ISSUER}/oauth/v2/token`,
+            `${process.env.ZITADEL_INTERNAL_URL || process.env.ZITADEL_ISSUER}/oauth/v2/token`,
             {
               method: "POST",
               headers: { "Content-Type": "application/x-www-form-urlencoded" },
