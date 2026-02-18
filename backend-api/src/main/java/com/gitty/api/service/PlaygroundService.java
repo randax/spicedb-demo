@@ -26,6 +26,8 @@ import java.util.stream.Collectors;
 public class PlaygroundService {
 
     private static final Logger log = LoggerFactory.getLogger(PlaygroundService.class);
+    private static final Pattern EMAIL_TOKEN_PATTERN =
+            Pattern.compile("[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}");
 
     private final SchemaServiceGrpc.SchemaServiceBlockingStub schemaStub;
     private final RelationshipWriter relationshipWriter;
@@ -396,12 +398,24 @@ public class PlaygroundService {
         log.info("Creating relationship: {}:{}#{}@{}:{}", request.resourceType(), request.resourceId(),
                 request.relation(), request.subjectType(), request.subjectId());
 
+        String normalizedResourceId = normalizeEntityId(request.resourceType(), request.resourceId());
+        String normalizedSubjectId = normalizeEntityId(request.subjectType(), request.subjectId());
+
+        if (!Objects.equals(request.resourceId(), normalizedResourceId)
+                || !Objects.equals(request.subjectId(), normalizedSubjectId)) {
+            log.debug("Normalized relationship IDs: resource {}:{} -> {}:{}, subject {}:{} -> {}:{}",
+                    request.resourceType(), request.resourceId(),
+                    request.resourceType(), normalizedResourceId,
+                    request.subjectType(), request.subjectId(),
+                    request.subjectType(), normalizedSubjectId);
+        }
+
         SpiceDBRelationship relationship = SpiceDBRelationship.builder()
                 .resourceType(request.resourceType())
-                .resourceId(request.resourceId())
+                .resourceId(normalizedResourceId)
                 .relation(request.relation())
                 .subjectType(request.subjectType())
-                .subjectId(request.subjectId())
+                .subjectId(normalizedSubjectId)
                 .subjectRelation(request.subjectRelation())
                 .build();
 
@@ -452,8 +466,11 @@ public class PlaygroundService {
         String resourceType = resourceParts[0];
         String resourceId = resourceParts[1];
 
-        AuthorizationDecision decision = authorizationService.check(subjectType, subjectId, subjectRelation,
-                request.permission(), resourceType, resourceId);
+        String normalizedSubjectId = normalizeEntityId(subjectType, subjectId);
+        String normalizedResourceId = normalizeEntityId(resourceType, resourceId);
+
+        AuthorizationDecision decision = authorizationService.check(subjectType, normalizedSubjectId, subjectRelation,
+                request.permission(), resourceType, normalizedResourceId);
         long duration = System.currentTimeMillis() - startTime;
 
         List<String> permissionPath = new ArrayList<>();
@@ -537,44 +554,44 @@ public class PlaygroundService {
     public List<EntityOption> searchUsers(String query) {
         if (query == null || query.isBlank()) {
             return userRepository.findAll(PageRequest.of(0, 20)).stream()
-                    .map(u -> new EntityOption(u.getUsername(), u.getUsername() + (u.getEmail() != null ? " (" + u.getEmail() + ")" : "")))
+                    .map(u -> new EntityOption(u.getId().toString(), u.getUsername() + (u.getEmail() != null ? " (" + u.getEmail() + ")" : "")))
                     .collect(Collectors.toList());
         }
         return userRepository.findByUsernameContainingIgnoreCaseOrEmailContainingIgnoreCase(query, query, PageRequest.of(0, 20)).stream()
-                .map(u -> new EntityOption(u.getUsername(), u.getUsername() + (u.getEmail() != null ? " (" + u.getEmail() + ")" : "")))
+                .map(u -> new EntityOption(u.getId().toString(), u.getUsername() + (u.getEmail() != null ? " (" + u.getEmail() + ")" : "")))
                 .collect(Collectors.toList());
     }
 
     public List<EntityOption> searchOrganizations(String query) {
         if (query == null || query.isBlank()) {
             return organizationRepository.findAll(PageRequest.of(0, 20)).stream()
-                    .map(o -> new EntityOption(o.getName(), o.getDisplayName() != null ? o.getName() + " (" + o.getDisplayName() + ")" : o.getName()))
+                    .map(o -> new EntityOption(o.getId().toString(), o.getDisplayName() != null ? o.getName() + " (" + o.getDisplayName() + ")" : o.getName()))
                     .collect(Collectors.toList());
         }
         return organizationRepository.findByNameContainingIgnoreCase(query, PageRequest.of(0, 20)).stream()
-                .map(o -> new EntityOption(o.getName(), o.getDisplayName() != null ? o.getName() + " (" + o.getDisplayName() + ")" : o.getName()))
+                .map(o -> new EntityOption(o.getId().toString(), o.getDisplayName() != null ? o.getName() + " (" + o.getDisplayName() + ")" : o.getName()))
                 .collect(Collectors.toList());
     }
 
     public List<EntityOption> searchTeams(String query) {
         if (query == null || query.isBlank()) {
             return teamRepository.findAll(PageRequest.of(0, 20)).stream()
-                    .map(t -> new EntityOption(t.getName(), t.getName()))
+                    .map(t -> new EntityOption(t.getId().toString(), t.getName()))
                     .collect(Collectors.toList());
         }
         return teamRepository.findByNameContainingIgnoreCase(query, PageRequest.of(0, 20)).stream()
-                .map(t -> new EntityOption(t.getName(), t.getName()))
+                .map(t -> new EntityOption(t.getId().toString(), t.getName()))
                 .collect(Collectors.toList());
     }
 
     public List<EntityOption> searchRepositories(String query) {
         if (query == null || query.isBlank()) {
             return repositoryRepository.findAll(PageRequest.of(0, 20)).stream()
-                    .map(r -> new EntityOption(r.getName(), r.getName()))
+                    .map(r -> new EntityOption(r.getId().toString(), r.getName()))
                     .collect(Collectors.toList());
         }
         return repositoryRepository.findByNameContainingIgnoreCase(query, PageRequest.of(0, 20)).stream()
-                .map(r -> new EntityOption(r.getName(), r.getName()))
+                .map(r -> new EntityOption(r.getId().toString(), r.getName()))
                 .collect(Collectors.toList());
     }
 
@@ -789,6 +806,186 @@ public class PlaygroundService {
     }
 
     // --- Helpers ---
+
+    private String normalizeEntityId(String entityType, String rawId) {
+        if (!hasText(rawId)) {
+            return rawId;
+        }
+
+        String trimmed = rawId.trim();
+
+        if ("user".equals(entityType) && "*".equals(trimmed)) {
+            return trimmed;
+        }
+
+        if (parseUuid(trimmed).isPresent()) {
+            return trimmed;
+        }
+
+        return switch (entityType) {
+            case "user" -> normalizeUserId(trimmed);
+            case "organization" -> normalizeOrganizationId(trimmed);
+            case "team" -> normalizeTeamId(trimmed);
+            case "repository" -> normalizeRepositoryId(trimmed);
+            default -> trimmed;
+        };
+    }
+
+    private String normalizeUserId(String rawId) {
+        return lookupUserId(rawId)
+                .or(() -> {
+                    String stripped = stripLabelSuffix(rawId);
+                    if (!stripped.equals(rawId)) {
+                        return lookupUserId(stripped);
+                    }
+                    return Optional.empty();
+                })
+                .or(() -> extractEmailToken(rawId).flatMap(this::lookupUserId))
+                .orElse(rawId);
+    }
+
+    private Optional<String> lookupUserId(String candidate) {
+        if (!hasText(candidate)) {
+            return Optional.empty();
+        }
+
+        String value = candidate.trim();
+
+        Optional<String> direct = userRepository.findByUsername(value)
+                .or(() -> userRepository.findByEmail(value))
+                .map(user -> user.getId().toString());
+        if (direct.isPresent()) {
+            return direct;
+        }
+
+        List<User> exactIgnoreCaseMatches = userRepository
+                .findByUsernameContainingIgnoreCaseOrEmailContainingIgnoreCase(value, value, PageRequest.of(0, 20))
+                .stream()
+                .filter(user -> value.equalsIgnoreCase(user.getUsername()) || value.equalsIgnoreCase(user.getEmail()))
+                .toList();
+
+        if (exactIgnoreCaseMatches.size() == 1) {
+            return Optional.of(exactIgnoreCaseMatches.get(0).getId().toString());
+        }
+
+        return Optional.empty();
+    }
+
+    private String normalizeOrganizationId(String rawId) {
+        return lookupOrganizationId(rawId)
+                .or(() -> {
+                    String stripped = stripLabelSuffix(rawId);
+                    if (!stripped.equals(rawId)) {
+                        return lookupOrganizationId(stripped);
+                    }
+                    return Optional.empty();
+                })
+                .orElse(rawId);
+    }
+
+    private Optional<String> lookupOrganizationId(String candidate) {
+        if (!hasText(candidate)) {
+            return Optional.empty();
+        }
+
+        String value = candidate.trim();
+
+        Optional<String> direct = organizationRepository.findByName(value)
+                .map(org -> org.getId().toString());
+        if (direct.isPresent()) {
+            return direct;
+        }
+
+        var exactMatches = organizationRepository.findByNameContainingIgnoreCase(value, PageRequest.of(0, 20))
+                .stream()
+                .filter(org -> value.equalsIgnoreCase(org.getName())
+                        || (hasText(org.getDisplayName()) && value.equalsIgnoreCase(org.getDisplayName())))
+                .toList();
+
+        if (exactMatches.size() == 1) {
+            return Optional.of(exactMatches.get(0).getId().toString());
+        }
+
+        return Optional.empty();
+    }
+
+    private String normalizeTeamId(String rawId) {
+        return lookupTeamId(rawId)
+                .or(() -> {
+                    String stripped = stripLabelSuffix(rawId);
+                    if (!stripped.equals(rawId)) {
+                        return lookupTeamId(stripped);
+                    }
+                    return Optional.empty();
+                })
+                .orElse(rawId);
+    }
+
+    private Optional<String> lookupTeamId(String candidate) {
+        if (!hasText(candidate)) {
+            return Optional.empty();
+        }
+
+        String value = candidate.trim();
+
+        var exactMatches = teamRepository.findByNameContainingIgnoreCase(value, PageRequest.of(0, 20))
+                .stream()
+                .filter(team -> value.equalsIgnoreCase(team.getName()))
+                .toList();
+
+        if (exactMatches.size() == 1) {
+            return Optional.of(exactMatches.get(0).getId().toString());
+        }
+
+        return Optional.empty();
+    }
+
+    private String normalizeRepositoryId(String rawId) {
+        return lookupRepositoryId(rawId)
+                .or(() -> {
+                    String stripped = stripLabelSuffix(rawId);
+                    if (!stripped.equals(rawId)) {
+                        return lookupRepositoryId(stripped);
+                    }
+                    return Optional.empty();
+                })
+                .orElse(rawId);
+    }
+
+    private Optional<String> lookupRepositoryId(String candidate) {
+        if (!hasText(candidate)) {
+            return Optional.empty();
+        }
+
+        String value = candidate.trim();
+
+        var exactMatches = repositoryRepository.findByNameContainingIgnoreCase(value, PageRequest.of(0, 20))
+                .stream()
+                .filter(repo -> value.equalsIgnoreCase(repo.getName()))
+                .toList();
+
+        if (exactMatches.size() == 1) {
+            return Optional.of(exactMatches.get(0).getId().toString());
+        }
+
+        return Optional.empty();
+    }
+
+    private Optional<String> extractEmailToken(String value) {
+        Matcher matcher = EMAIL_TOKEN_PATTERN.matcher(value);
+        if (matcher.find()) {
+            return Optional.of(matcher.group());
+        }
+        return Optional.empty();
+    }
+
+    private String stripLabelSuffix(String value) {
+        int labelSeparator = value.indexOf(" (");
+        if (labelSeparator > 0 && value.endsWith(")")) {
+            return value.substring(0, labelSeparator).trim();
+        }
+        return value;
+    }
 
     private RelationshipResponse toRelationshipResponse(SpiceDBRelationship rel) {
         return toRelationshipResponse(rel, new HashMap<>());

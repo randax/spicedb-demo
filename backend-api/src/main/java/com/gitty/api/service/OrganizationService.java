@@ -20,6 +20,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -112,7 +113,21 @@ public class OrganizationService {
             return List.of();
         }
 
-        List<UUID> uuids = orgIds.stream().map(UUID::fromString).toList();
+        List<UUID> uuids = orgIds.stream()
+                .map(this::tryParseUuid)
+                .flatMap(Optional::stream)
+                .distinct()
+                .toList();
+
+        if (uuids.isEmpty()) {
+            return List.of();
+        }
+
+        if (uuids.size() != orgIds.size()) {
+            log.warn("Ignoring {} non-UUID organization IDs returned from SpiceDB for user {}: {}",
+                    orgIds.size() - uuids.size(), user.getId(), orgIds);
+        }
+
         return organizationRepository.findAllById(uuids).stream()
                 .map(OrganizationResponse::fromEntity)
                 .toList();
@@ -374,5 +389,13 @@ public class OrganizationService {
         relationshipWriter.delete(memberRoles);
 
         log.info("Member removed from organization: orgId={}, memberId={}", orgId, memberId);
+    }
+
+    private Optional<UUID> tryParseUuid(String value) {
+        try {
+            return Optional.of(UUID.fromString(value));
+        } catch (IllegalArgumentException ex) {
+            return Optional.empty();
+        }
     }
 }
