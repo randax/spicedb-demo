@@ -7,13 +7,6 @@ ZITADEL_URL="${ZITADEL_URL:-http://zitadel:8080}"
 PAT_FILE="/machinekey/pat.txt"
 OUTPUT_FILE="/machinekey/zitadel-app.env"
 
-# Skip if already configured
-if [ -f "$OUTPUT_FILE" ] && [ -s "$OUTPUT_FILE" ]; then
-  echo "Zitadel app already configured, skipping."
-  cat "$OUTPUT_FILE"
-  exit 0
-fi
-
 # Wait for PAT file
 echo "Waiting for Zitadel PAT file..."
 retries=0
@@ -27,11 +20,47 @@ while [ ! -f "$PAT_FILE" ] || [ ! -s "$PAT_FILE" ]; do
 done
 
 PAT=$(cat "$PAT_FILE")
-echo "Got PAT, creating Gitty project and OIDC app..."
 
 # Zitadel resolves instances by Host header (ExternalDomain=localhost)
 # We must set Host to match, even though we connect via Docker service name
 ZITADEL_HOST="${ZITADEL_HOST:-localhost:8082}"
+
+# Validate cached credentials against the current Zitadel instance.
+# This prevents stale /machinekey/zitadel-app.env from breaking auth
+# after `docker compose down -v` recreates the database.
+if [ -f "$OUTPUT_FILE" ] && [ -s "$OUTPUT_FILE" ]; then
+  EXISTING_CLIENT_ID=$(awk -F= '/^ZITADEL_CLIENT_ID=/{print $2}' "$OUTPUT_FILE" | tail -n 1)
+  if [ -n "$EXISTING_CLIENT_ID" ]; then
+    echo "Validating existing Zitadel app credentials..."
+    PROJECT_SEARCH_RESPONSE=$(curl -s -X POST "$ZITADEL_URL/management/v1/projects/_search" \
+      -H "Host: $ZITADEL_HOST" \
+      -H "Authorization: Bearer $PAT" \
+      -H "Content-Type: application/json" \
+      -d '{"queries": [{"nameQuery": {"name": "Gitty", "method": "TEXT_QUERY_METHOD_EQUALS"}}]}')
+    EXISTING_PROJECT_ID=$(echo "$PROJECT_SEARCH_RESPONSE" | jq -r '.result[0].id // empty')
+
+    if [ -n "$EXISTING_PROJECT_ID" ]; then
+      APPS_RESPONSE=$(curl -s -X POST "$ZITADEL_URL/management/v1/projects/$EXISTING_PROJECT_ID/apps/_search" \
+        -H "Host: $ZITADEL_HOST" \
+        -H "Authorization: Bearer $PAT" \
+        -H "Content-Type: application/json" \
+        -d '{}')
+      MATCHING_APP_ID=$(echo "$APPS_RESPONSE" | jq -r --arg client_id "$EXISTING_CLIENT_ID" '.result[]? | select(.oidcConfig.clientId == $client_id) | .id // empty' | head -n 1)
+
+      if [ -n "$MATCHING_APP_ID" ]; then
+        echo "Zitadel app already configured and valid. Skipping."
+        cat "$OUTPUT_FILE"
+        exit 0
+      fi
+    fi
+
+    echo "Cached Zitadel app credentials are stale. Recreating app credentials..."
+  else
+    echo "Cached Zitadel app credentials are incomplete. Recreating app credentials..."
+  fi
+fi
+
+echo "Got PAT, creating Gitty project and OIDC app..."
 
 # Create project (or find existing one)
 echo "Creating project..."

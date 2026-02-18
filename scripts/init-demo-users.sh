@@ -27,12 +27,6 @@ export PGDATABASE="${PGDATABASE:-gitty}"
 export PGUSER="${PGUSER:-gitty}"
 export PGPASSWORD="${PGPASSWORD:-gitty_dev_password}"
 
-# Idempotency: skip if already provisioned
-if [ -f "$FLAG_FILE" ]; then
-  echo "[init-demo-users] Demo users already provisioned. Skipping."
-  exit 0
-fi
-
 # Wait for PAT file
 echo "[init-demo-users] Waiting for Zitadel PAT file..."
 retries=0
@@ -58,12 +52,25 @@ until psql -c "SELECT 1" > /dev/null 2>&1; do
   sleep 2
 done
 
-# Verify seed data exists
+# Detect whether provisioning is actually needed.
+TOTAL_COUNT=$(psql -t -c "SELECT COUNT(*) FROM users;" 2>/dev/null | tr -d ' ')
 SEED_COUNT=$(psql -t -c "SELECT COUNT(*) FROM users WHERE zitadel_id LIKE 'zitadel-%';" 2>/dev/null | tr -d ' ')
-if [ "$SEED_COUNT" = "0" ] || [ -z "$SEED_COUNT" ]; then
-  echo "[init-demo-users] ERROR: No seed users found in database. Is gitty-api healthy?"
+
+if [ -z "$TOTAL_COUNT" ] || [ "$TOTAL_COUNT" = "0" ]; then
+  echo "[init-demo-users] ERROR: No users found in database. Is gitty-api healthy?"
   exit 1
 fi
+
+if [ -z "$SEED_COUNT" ] || [ "$SEED_COUNT" = "0" ]; then
+  echo "[init-demo-users] Demo users already linked to Zitadel IDs. Skipping."
+  touch "$FLAG_FILE"
+  exit 0
+fi
+
+if [ -f "$FLAG_FILE" ]; then
+  echo "[init-demo-users] Stale provisioning flag detected. Re-provisioning users after database reset."
+fi
+
 echo "[init-demo-users] Found $SEED_COUNT seed users to provision."
 
 PASSWORD="Password1!"
