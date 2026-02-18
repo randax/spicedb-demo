@@ -3,18 +3,56 @@ import { auth } from "@/lib/auth";
 
 const GITTY_API_URL = process.env.GITTY_API_URL || "http://localhost:8080";
 
+function clearAuthCookies(response: NextResponse) {
+  const cookieNames = [
+    "authjs.session-token",
+    "__Secure-authjs.session-token",
+    "__Host-authjs.session-token",
+    "next-auth.session-token",
+    "__Secure-next-auth.session-token",
+    "__Host-next-auth.session-token",
+    "authjs.callback-url",
+    "authjs.csrf-token",
+    "next-auth.callback-url",
+    "next-auth.csrf-token",
+  ];
+
+  for (const name of cookieNames) {
+    response.cookies.set({
+      name,
+      value: "",
+      path: "/",
+      maxAge: 0,
+    });
+  }
+}
+
+function unauthorizedResponse(message: string, headers?: Headers): NextResponse {
+  const responseHeaders = headers ? new Headers(headers) : new Headers();
+  if (!responseHeaders.has("Content-Type")) {
+    responseHeaders.set("Content-Type", "application/json");
+  }
+
+  const unauthorized = NextResponse.json(
+    {
+      error: "Unauthorized",
+      message,
+    },
+    { status: 401, headers: responseHeaders }
+  );
+  clearAuthCookies(unauthorized);
+  return unauthorized;
+}
+
 async function proxyRequest(req: NextRequest, method: string) {
   const session = await auth();
 
   if (!session?.user) {
-    return NextResponse.json({ error: "Unauthorized", message: "Authentication required" }, { status: 401 });
+    return unauthorizedResponse("Authentication required. Please sign in again.");
   }
 
   if (session.error === "RefreshAccessTokenError") {
-    return NextResponse.json(
-      { error: "Unauthorized", message: "Session expired. Please log in again." },
-      { status: 401 }
-    );
+    return unauthorizedResponse("Session expired. Please sign in again.");
   }
 
   const path = req.nextUrl.pathname.replace("/api/proxy", "");
@@ -27,10 +65,7 @@ async function proxyRequest(req: NextRequest, method: string) {
 
   const accessToken = session.accessToken;
   if (!accessToken) {
-    return NextResponse.json(
-      { error: "Unauthorized", message: "No access token available. Please log in again." },
-      { status: 401 }
-    );
+    return unauthorizedResponse("No access token available. Please sign in again.");
   }
   headers["Authorization"] = `Bearer ${accessToken}`;
 
@@ -82,6 +117,12 @@ async function proxyRequest(req: NextRequest, method: string) {
     }
 
     const data = await response.text();
+
+    // If backend rejected the token, force session reset so the next interaction
+    // takes the user through a clean OAuth sign-in.
+    if (response.status === 401) {
+      return unauthorizedResponse("Session expired or invalid. Please sign in again.", responseHeaders);
+    }
 
     return new NextResponse(data, {
       status: response.status,

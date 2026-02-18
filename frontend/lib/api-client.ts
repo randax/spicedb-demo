@@ -128,6 +128,11 @@ async function clientRequest<T>(
       error: "Unknown error",
       message: response.statusText,
     }));
+
+    if (response.status === 401 && typeof window !== "undefined") {
+      window.location.assign("/login");
+    }
+
     throw new ApiError(
       errorBody.message || response.statusText,
       response.status,

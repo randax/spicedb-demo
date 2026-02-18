@@ -275,8 +275,8 @@ services:
     ports:
       - "3000:3000"
     depends_on:
-      gitty-api:
-        condition: service_healthy
+      init-demo-users:
+        condition: service_completed_successfully
     volumes:
       - ./frontend:/app
       - /app/node_modules
