@@ -32,9 +32,17 @@ export default function SearchableDropdown({
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const labelCacheRef = useRef<Map<string, string>>(new Map());
 
   useEffect(() => {
-    setInputValue(value);
+    for (const option of options) {
+      labelCacheRef.current.set(option.id, option.label);
+    }
+  }, [options]);
+
+  useEffect(() => {
+    const cachedLabel = labelCacheRef.current.get(value);
+    setInputValue(cachedLabel || value);
   }, [value]);
 
   useEffect(() => {
@@ -65,7 +73,8 @@ export default function SearchableDropdown({
 
   const handleSelect = useCallback(
     (option: SearchableDropdownOption) => {
-      setInputValue(option.id);
+      labelCacheRef.current.set(option.id, option.label);
+      setInputValue(option.label);
       onChange(option.id);
       setIsOpen(false);
       setHighlightedIndex(-1);

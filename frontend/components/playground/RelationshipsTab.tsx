@@ -81,13 +81,13 @@ export default function RelationshipsTab() {
       nodeMap.set(resourceKey, {
         id: resourceKey,
         type: rel.resourceType,
-        label: rel.resourceId,
+        label: rel.resourceLabel || rel.resourceId,
       });
       const subjectKey = `${rel.subjectType}:${rel.subjectId}`;
       nodeMap.set(subjectKey, {
         id: subjectKey,
         type: rel.subjectType,
-        label: rel.subjectId,
+        label: rel.subjectLabel || rel.subjectId,
       });
     });
     return Array.from(nodeMap.values());

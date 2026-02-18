@@ -24,9 +24,11 @@ export interface RelationshipResponse {
   id: string;
   resourceType: string;
   resourceId: string;
+  resourceLabel: string;
   relation: string;
   subjectType: string;
   subjectId: string;
+  subjectLabel: string;
   subjectRelation: string | null;
 }
 

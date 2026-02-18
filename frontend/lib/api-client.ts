@@ -76,7 +76,12 @@ async function request<T>(
     return { data: null as T, debugInfo, status: response.status };
   }
 
-  const data = await response.json();
+  const raw = await response.text();
+  if (!raw) {
+    return { data: null as T, debugInfo, status: response.status };
+  }
+
+  const data = JSON.parse(raw) as T;
   return { data, debugInfo, status: response.status };
 }
 
@@ -135,7 +140,12 @@ async function clientRequest<T>(
     return { data: null as T, debugInfo, status: response.status };
   }
 
-  const data = await response.json();
+  const raw = await response.text();
+  if (!raw) {
+    return { data: null as T, debugInfo, status: response.status };
+  }
+
+  const data = JSON.parse(raw) as T;
   return { data, debugInfo, status: response.status };
 }
 

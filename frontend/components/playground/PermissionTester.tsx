@@ -31,8 +31,10 @@ const ENTITY_SEARCH_MAP: Record<string, (q?: string) => Promise<EntityOption[]>>
 
 interface HistoryEntry {
   subject: string;
+  subjectDisplay: string;
   permission: string;
   resource: string;
+  resourceDisplay: string;
   result: PermissionCheckResponse;
   timestamp: number;
 }
@@ -51,6 +53,8 @@ export default function PermissionTester() {
   // Entity search state
   const [subjectOptions, setSubjectOptions] = useState<EntityOption[]>([]);
   const [resourceOptions, setResourceOptions] = useState<EntityOption[]>([]);
+  const [subjectLabelById, setSubjectLabelById] = useState<Record<string, string>>({});
+  const [resourceLabelById, setResourceLabelById] = useState<Record<string, string>>({});
   const [subjectLoading, setSubjectLoading] = useState(false);
   const [resourceLoading, setResourceLoading] = useState(false);
 
@@ -74,6 +78,13 @@ export default function PermissionTester() {
       try {
         const results = await searchFn(query || undefined);
         setSubjectOptions(results);
+        setSubjectLabelById((prev) => {
+          const next = { ...prev };
+          for (const option of results) {
+            next[option.id] = option.label;
+          }
+          return next;
+        });
       } catch {
         setSubjectOptions([]);
       } finally {
@@ -91,6 +102,13 @@ export default function PermissionTester() {
       try {
         const results = await searchFn(query || undefined);
         setResourceOptions(results);
+        setResourceLabelById((prev) => {
+          const next = { ...prev };
+          for (const option of results) {
+            next[option.id] = option.label;
+          }
+          return next;
+        });
       } catch {
         setResourceOptions([]);
       } finally {
@@ -113,11 +131,13 @@ export default function PermissionTester() {
     setIsChecking(true);
     const subject = buildSubjectString();
     const resource = buildResourceString();
+    const subjectDisplay = `${subjectType}:${subjectLabelById[subjectId] || subjectId}${subjectRelation ? `#${subjectRelation}` : ""}`;
+    const resourceDisplay = `${resourceType}:${resourceLabelById[resourceId] || resourceId}`;
     try {
       const result = await checkPermission({ subject, permission, resource });
       setCurrentResult(result);
       setHistory((prev) => [
-        { subject, permission, resource, result, timestamp: Date.now() },
+        { subject, subjectDisplay, permission, resource, resourceDisplay, result, timestamp: Date.now() },
         ...prev.slice(0, 19),
       ]);
     } catch (err) {
@@ -130,7 +150,16 @@ export default function PermissionTester() {
     } finally {
       setIsChecking(false);
     }
-  }, [subjectType, subjectId, subjectRelation, permission, resourceType, resourceId]);
+  }, [
+    subjectType,
+    subjectId,
+    subjectRelation,
+    permission,
+    resourceType,
+    resourceId,
+    subjectLabelById,
+    resourceLabelById,
+  ]);
 
   const handleRerun = useCallback((entry: HistoryEntry) => {
     // Parse subject back into components
@@ -332,7 +361,7 @@ export default function PermissionTester() {
                   <XCircleIcon className="h-4 w-4 text-danger-600 flex-shrink-0" />
                 )}
                 <span className="text-xs font-mono truncate">
-                  {entry.subject} {entry.permission} {entry.resource}
+                  {entry.subjectDisplay} {entry.permission} {entry.resourceDisplay}
                 </span>
                 <span className="text-xs text-[var(--color-text-muted)] ml-auto flex-shrink-0">
                   {entry.result.durationMs}ms

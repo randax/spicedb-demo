@@ -374,8 +374,9 @@ public class PlaygroundService {
         }
 
         int end = Math.min(start + size, collected.size());
+        Map<String, String> labelCache = new HashMap<>();
         List<RelationshipResponse> items = collected.subList(start, end).stream()
-                .map(this::toRelationshipResponse)
+                .map(rel -> toRelationshipResponse(rel, labelCache))
                 .collect(Collectors.toList());
 
         return new PaginatedRelationshipsResponse(items, total, page, size);
@@ -790,20 +791,125 @@ public class PlaygroundService {
     // --- Helpers ---
 
     private RelationshipResponse toRelationshipResponse(SpiceDBRelationship rel) {
+        return toRelationshipResponse(rel, new HashMap<>());
+    }
+
+    private RelationshipResponse toRelationshipResponse(SpiceDBRelationship rel, Map<String, String> labelCache) {
         String id = rel.getResourceType() + ":" + rel.getResourceId() + "#" +
                 rel.getRelation() + "@" + rel.getSubjectType() + ":" + rel.getSubjectId();
         if (rel.getSubjectRelation() != null) {
             id += "#" + rel.getSubjectRelation();
         }
+
+        String resourceLabel = resolveEntityLabel(rel.getResourceType(), rel.getResourceId(), labelCache);
+        String subjectLabel = resolveEntityLabel(rel.getSubjectType(), rel.getSubjectId(), labelCache);
+
         return new RelationshipResponse(
                 id,
                 rel.getResourceType(),
                 rel.getResourceId(),
+                resourceLabel,
                 rel.getRelation(),
                 rel.getSubjectType(),
                 rel.getSubjectId(),
+                subjectLabel,
                 rel.getSubjectRelation()
         );
+    }
+
+    private String resolveEntityLabel(String type, String id, Map<String, String> labelCache) {
+        String cacheKey = type + ":" + id;
+        if (labelCache.containsKey(cacheKey)) {
+            return labelCache.get(cacheKey);
+        }
+
+        String label = switch (type) {
+            case "user" -> resolveUserLabel(id);
+            case "organization" -> resolveOrganizationLabel(id);
+            case "team" -> resolveTeamLabel(id);
+            case "repository" -> resolveRepositoryLabel(id);
+            case "pull_request" -> resolvePullRequestLabel(id);
+            case "branch" -> resolveBranchLabel(id);
+            default -> id;
+        };
+
+        labelCache.put(cacheKey, label);
+        return label;
+    }
+
+    private String resolveUserLabel(String id) {
+        Optional<User> user = parseUuid(id).flatMap(userRepository::findById);
+        if (user.isPresent()) {
+            return formatUserLabel(user.get());
+        }
+        return userRepository.findByUsername(id)
+                .map(this::formatUserLabel)
+                .orElse(id);
+    }
+
+    private String formatUserLabel(User user) {
+        if (hasText(user.getDisplayName())) {
+            return user.getDisplayName() + " (@" + user.getUsername() + ")";
+        }
+        return "@" + user.getUsername();
+    }
+
+    private String resolveOrganizationLabel(String id) {
+        Optional<com.gitty.api.entity.Organization> organization = parseUuid(id)
+                .flatMap(organizationRepository::findById);
+        if (organization.isPresent()) {
+            com.gitty.api.entity.Organization org = organization.get();
+            return hasText(org.getDisplayName()) ? org.getDisplayName() : org.getName();
+        }
+        return organizationRepository.findByName(id)
+                .map(org -> hasText(org.getDisplayName()) ? org.getDisplayName() : org.getName())
+                .orElse(id);
+    }
+
+    private String resolveTeamLabel(String id) {
+        return parseUuid(id)
+                .flatMap(teamRepository::findById)
+                .map(com.gitty.api.entity.Team::getName)
+                .orElse(id);
+    }
+
+    private String resolveRepositoryLabel(String id) {
+        return parseUuid(id)
+                .flatMap(repositoryRepository::findById)
+                .map(repo -> repo.getOrganization().getName() + "/" + repo.getName())
+                .orElse(id);
+    }
+
+    private String resolvePullRequestLabel(String id) {
+        return parseUuid(id)
+                .flatMap(pullRequestRepository::findById)
+                .map(pr -> {
+                    com.gitty.api.entity.Repository repo = pr.getRepository();
+                    return repo.getOrganization().getName() + "/" + repo.getName() + "#" + pr.getPrNumber();
+                })
+                .orElse(id);
+    }
+
+    private String resolveBranchLabel(String id) {
+        return parseUuid(id)
+                .flatMap(branchProtectionRuleRepository::findById)
+                .map(rule -> {
+                    com.gitty.api.entity.Repository repo = rule.getRepository();
+                    return rule.getBranchPattern() + " (" + repo.getOrganization().getName() + "/" + repo.getName() + ")";
+                })
+                .orElse(id);
+    }
+
+    private Optional<UUID> parseUuid(String value) {
+        try {
+            return Optional.of(UUID.fromString(value));
+        } catch (IllegalArgumentException ignored) {
+            return Optional.empty();
+        }
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
     }
 
     private SpiceDBRelationship parseRelationshipId(String relationshipId) {

@@ -40,7 +40,7 @@ export default function RelationshipTable({ relationships, onDelete }: Relations
         {relationships.map((rel) => (
           <tr key={rel.id} className="hover:bg-[var(--color-surface)] transition-colors">
             <td className="px-4 py-2">
-              <TypeBadge type={rel.subjectType} id={rel.subjectId} />
+              <TypeBadge type={rel.subjectType} id={rel.subjectId} label={rel.subjectLabel} />
               {rel.subjectRelation && (
                 <span className="ml-1 text-xs text-[var(--color-text-muted)]">
                   #{rel.subjectRelation}
@@ -53,7 +53,7 @@ export default function RelationshipTable({ relationships, onDelete }: Relations
               </span>
             </td>
             <td className="px-4 py-2">
-              <TypeBadge type={rel.resourceType} id={rel.resourceId} />
+              <TypeBadge type={rel.resourceType} id={rel.resourceId} label={rel.resourceLabel} />
             </td>
             <td className="px-4 py-2 text-right">
               <button
@@ -71,13 +71,17 @@ export default function RelationshipTable({ relationships, onDelete }: Relations
   );
 }
 
-function TypeBadge({ type, id }: { type: string; id: string }) {
+function TypeBadge({ type, id, label }: { type: string; id: string; label?: string }) {
   const colorClass = TYPE_COLORS[type] || "text-neutral-600 bg-neutral-50";
+  const display = label || id;
   return (
-    <span className={`inline-flex items-center gap-1 font-mono text-xs px-1.5 py-0.5 rounded ${colorClass}`}>
+    <span
+      className={`inline-flex items-center gap-1 font-mono text-xs px-1.5 py-0.5 rounded ${colorClass}`}
+      title={`${type}:${id}`}
+    >
       <span className="font-semibold">{type}</span>
       <span className="opacity-60">:</span>
-      <span>{id}</span>
+      <span>{display}</span>
     </span>
   );
 }

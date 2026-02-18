@@ -19,11 +19,24 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Select from "@/components/ui/Select";
 import LoadingSpinner from "@/components/ui/LoadingSpinner";
+import RelationshipGraphModal from "@/components/debug/RelationshipGraphModal";
 import { TrashIcon, UserGroupIcon, UserIcon } from "@heroicons/react/24/outline";
+import {
+  mapRepositoryAccessLevel,
+  relationToAccessLevel,
+} from "@/lib/permission-preview-mapping";
+import type {
+  GraphPreviewSubject,
+} from "@/lib/relationship-graph-preview";
 import toast from "react-hot-toast";
 
 interface AccessManagementProps {
   repositoryId: string;
+}
+
+interface PreviewConfig {
+  subject: GraphPreviewSubject;
+  summary: string;
 }
 
 function getErrorMessage(error: unknown, fallback: string) {
@@ -34,10 +47,22 @@ function getErrorMessage(error: unknown, fallback: string) {
   return fallback;
 }
 
+function formatUserSubject(user: UserResponse): GraphPreviewSubject {
+  const label = user.displayName
+    ? `${user.displayName} (@${user.username})`
+    : `@${user.username}`;
+  return { type: "user", id: user.id, label };
+}
+
+function formatAccessUserSubject(access: RepositoryAccessResponse): GraphPreviewSubject {
+  return { type: "user", id: access.id, label: `@${access.name}` };
+}
+
 export default function AccessManagement({ repositoryId }: AccessManagementProps) {
   const { get, post, delete: apiDelete } = useApiClient();
   const [accesses, setAccesses] = useState<RepositoryAccessResponse[]>([]);
   const [loadingAccesses, setLoadingAccesses] = useState(true);
+  const [currentUser, setCurrentUser] = useState<UserResponse | null>(null);
 
   const [teamCandidates, setTeamCandidates] = useState<RepositoryTeamCandidateResponse[]>([]);
   const [loadingTeams, setLoadingTeams] = useState(true);
@@ -53,6 +78,13 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
   const [selectedTeam, setSelectedTeam] = useState<RepositoryTeamCandidateResponse | null>(null);
   const [teamAccessLevel, setTeamAccessLevel] = useState<AccessLevel>("READ");
   const [addingTeam, setAddingTeam] = useState(false);
+
+  const [previewUserQuery, setPreviewUserQuery] = useState("");
+  const [previewUserResults, setPreviewUserResults] = useState<UserResponse[]>([]);
+  const [searchingPreviewUsers, setSearchingPreviewUsers] = useState(false);
+  const [previewUser, setPreviewUser] = useState<UserResponse | null>(null);
+
+  const [previewConfig, setPreviewConfig] = useState<PreviewConfig | null>(null);
   const [removingKey, setRemovingKey] = useState<string | null>(null);
 
   const loadAccesses = useCallback(async () => {
@@ -70,7 +102,9 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
   const loadTeamCandidates = useCallback(async () => {
     setLoadingTeams(true);
     try {
-      const res = await get<RepositoryTeamCandidateResponse[]>(`/repositories/${repositoryId}/access/teams`);
+      const res = await get<RepositoryTeamCandidateResponse[]>(
+        `/repositories/${repositoryId}/access/teams`
+      );
       setTeamCandidates(res.data);
     } catch (error) {
       toast.error(getErrorMessage(error, "Failed to load repository teams"));
@@ -85,6 +119,25 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
   }, [loadAccesses, loadTeamCandidates]);
 
   useEffect(() => {
+    let cancelled = false;
+    void get<UserResponse>("/users/me")
+      .then((res) => {
+        if (cancelled) return;
+        setCurrentUser(res.data);
+        if (!previewUser) {
+          setPreviewUser(res.data);
+          setPreviewUserQuery(res.data.username);
+        }
+      })
+      .catch(() => {
+        // Non-blocking: team preview will still allow manual user selection.
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [get, previewUser]);
+
+  useEffect(() => {
     const query = userQuery.trim();
     if (query.length < 2) {
       setUserResults([]);
@@ -94,7 +147,6 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
 
     let cancelled = false;
     setSearchingUsers(true);
-
     const timeoutId = window.setTimeout(async () => {
       try {
         const res = await get<UserSearchResponse>(`/users?q=${encodeURIComponent(query)}`);
@@ -118,17 +170,104 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
     };
   }, [userQuery, get]);
 
+  useEffect(() => {
+    const query = previewUserQuery.trim();
+    if (query.length < 2) {
+      setPreviewUserResults([]);
+      setSearchingPreviewUsers(false);
+      return;
+    }
+
+    let cancelled = false;
+    setSearchingPreviewUsers(true);
+    const timeoutId = window.setTimeout(async () => {
+      try {
+        const res = await get<UserSearchResponse>(`/users?q=${encodeURIComponent(query)}`);
+        if (!cancelled) {
+          setPreviewUserResults(res.data.users);
+        }
+      } catch {
+        if (!cancelled) {
+          setPreviewUserResults([]);
+        }
+      } finally {
+        if (!cancelled) {
+          setSearchingPreviewUsers(false);
+        }
+      }
+    }, 250);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timeoutId);
+    };
+  }, [previewUserQuery, get]);
+
+  const openPreview = useCallback(
+    (subject: GraphPreviewSubject, summary: string) => {
+      setPreviewConfig({ subject, summary });
+    },
+    []
+  );
+
+  const previewAddUserAccess = () => {
+    if (!selectedUser) return;
+    const mapping = mapRepositoryAccessLevel(userAccessLevel);
+    openPreview(formatUserSubject(selectedUser), mapping.summary);
+  };
+
+  const previewAddTeamAccess = () => {
+    const subjectUser = previewUser || currentUser;
+    if (!selectedTeam || !subjectUser) {
+      toast.error("Select a preview user first.");
+      return;
+    }
+    const mapping = mapRepositoryAccessLevel(teamAccessLevel);
+    openPreview(formatUserSubject(subjectUser), mapping.summary);
+  };
+
+  const previewRevokeAccess = (access: RepositoryAccessResponse) => {
+    const accessLevel = relationToAccessLevel(access.accessLevel);
+    const summary = accessLevel
+      ? mapRepositoryAccessLevel(accessLevel).summary
+      : access.accessLevel.toLowerCase();
+
+    if (access.type === "TEAM") {
+      const subjectUser = previewUser || currentUser;
+      if (!subjectUser) {
+        toast.error("Select a preview user first.");
+        return;
+      }
+      openPreview(formatUserSubject(subjectUser), summary);
+      return;
+    }
+
+    openPreview(formatAccessUserSubject(access), summary);
+  };
+
   const handleRemoveAccess = async (access: RepositoryAccessResponse) => {
     const key = `${access.type}-${access.id}`;
     const endpoint = access.type === "TEAM"
       ? `/repositories/${repositoryId}/access/teams/${access.id}`
       : `/repositories/${repositoryId}/access/users/${access.id}`;
 
+    const accessLevel = relationToAccessLevel(access.accessLevel);
+    const summary = accessLevel
+      ? mapRepositoryAccessLevel(accessLevel).summary
+      : access.accessLevel.toLowerCase();
+    const resolvedPreviewUser = previewUser || currentUser;
+    const postSubject = access.type === "TEAM"
+      ? (resolvedPreviewUser ? formatUserSubject(resolvedPreviewUser) : null)
+      : formatAccessUserSubject(access);
+
     setRemovingKey(key);
     try {
       await apiDelete(endpoint);
       await loadAccesses();
       toast.success("Access removed");
+      if (postSubject) {
+        openPreview(postSubject, summary);
+      }
     } catch (error) {
       toast.error(getErrorMessage(error, "Failed to remove access"));
     } finally {
@@ -143,16 +282,19 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
       userId: selectedUser.id,
       accessLevel: userAccessLevel,
     };
+    const targetUser = selectedUser;
+    const mapping = mapRepositoryAccessLevel(userAccessLevel);
 
     setAddingUser(true);
     try {
       await post<void>(`/repositories/${repositoryId}/access/users`, payload);
-      toast.success(`Added ${selectedUser.username} as collaborator`);
+      toast.success(`Added ${targetUser.username} as collaborator`);
       setSelectedUser(null);
       setUserQuery("");
       setUserResults([]);
       setUserAccessLevel("READ");
       await loadAccesses();
+      openPreview(formatUserSubject(targetUser), mapping.summary);
     } catch (error) {
       toast.error(getErrorMessage(error, "Failed to add user collaborator"));
     } finally {
@@ -167,6 +309,8 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
       teamId: selectedTeam.id,
       accessLevel: teamAccessLevel,
     };
+    const chosenPreviewUser = previewUser || currentUser;
+    const mapping = mapRepositoryAccessLevel(teamAccessLevel);
 
     setAddingTeam(true);
     try {
@@ -176,6 +320,9 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
       setTeamQuery("");
       setTeamAccessLevel("READ");
       await loadAccesses();
+      if (chosenPreviewUser) {
+        openPreview(formatUserSubject(chosenPreviewUser), mapping.summary);
+      }
     } catch (error) {
       toast.error(getErrorMessage(error, "Failed to add team access"));
     } finally {
@@ -193,10 +340,14 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
 
   const accessVariant = (level: string) => {
     switch (level.toUpperCase()) {
-      case "ADMIN": return "danger" as const;
-      case "WRITE": return "warning" as const;
-      case "READ": return "info" as const;
-      default: return "neutral" as const;
+      case "ADMIN":
+        return "danger" as const;
+      case "WRITE":
+        return "warning" as const;
+      case "READ":
+        return "info" as const;
+      default:
+        return "neutral" as const;
     }
   };
 
@@ -250,7 +401,8 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
 
               {selectedUser && (
                 <p className="text-xs text-[var(--color-text-muted)]">
-                  Selected: <span className="font-medium text-[var(--color-text)]">{selectedUser.username}</span>
+                  Selected:{" "}
+                  <span className="font-medium text-[var(--color-text)]">{selectedUser.username}</span>
                 </p>
               )}
 
@@ -264,6 +416,15 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
                   <option value="WRITE">Write</option>
                   <option value="ADMIN">Admin</option>
                 </Select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={previewAddUserAccess}
+                  disabled={!selectedUser}
+                >
+                  Preview
+                </Button>
                 <Button
                   type="button"
                   size="sm"
@@ -319,7 +480,63 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
 
               {selectedTeam && (
                 <p className="text-xs text-[var(--color-text-muted)]">
-                  Selected: <span className="font-medium text-[var(--color-text)]">{selectedTeam.name}</span>
+                  Selected:{" "}
+                  <span className="font-medium text-[var(--color-text)]">{selectedTeam.name}</span>
+                </p>
+              )}
+
+              <div className="relative">
+                <Input
+                  value={previewUserQuery}
+                  onChange={(e) => {
+                    setPreviewUser(null);
+                    setPreviewUserQuery(e.target.value);
+                  }}
+                  placeholder="Preview as user (required for team previews)..."
+                />
+
+                {previewUserQuery.trim().length >= 2 && !previewUser && (
+                  <div className="absolute z-10 mt-1 max-h-44 w-full overflow-y-auto rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] shadow-sm">
+                    {searchingPreviewUsers ? (
+                      <div className="px-3 py-2 text-xs text-[var(--color-text-muted)]">Searching...</div>
+                    ) : previewUserResults.length > 0 ? (
+                      previewUserResults.map((user) => (
+                        <button
+                          key={user.id}
+                          type="button"
+                          onClick={() => {
+                            setPreviewUser(user);
+                            setPreviewUserQuery(user.username);
+                            setPreviewUserResults([]);
+                          }}
+                          className="flex w-full items-center justify-between px-3 py-2 text-left text-sm hover:bg-[var(--color-bg-subtle)]"
+                        >
+                          <span className="font-medium">{user.username}</span>
+                          <span className="text-xs text-[var(--color-text-muted)]">{user.email}</span>
+                        </button>
+                      ))
+                    ) : (
+                      <div className="px-3 py-2 text-xs text-[var(--color-text-muted)]">No users found</div>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {previewUser && (
+                <p className="text-xs text-[var(--color-text-muted)]">
+                  Previewing as:{" "}
+                  <span className="font-medium text-[var(--color-text)]">{previewUser.username}</span>
+                </p>
+              )}
+              {!previewUser && currentUser && (
+                <p className="text-xs text-[var(--color-text-muted)]">
+                  Previewing as current user:{" "}
+                  <span className="font-medium text-[var(--color-text)]">{currentUser.username}</span>
+                </p>
+              )}
+              {!previewUser && !currentUser && (
+                <p className="text-xs text-[var(--color-text-muted)]">
+                  Select a preview user to preview team-based permissions.
                 </p>
               )}
 
@@ -333,6 +550,15 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
                   <option value="WRITE">Write</option>
                   <option value="ADMIN">Admin</option>
                 </Select>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={previewAddTeamAccess}
+                  disabled={!selectedTeam || loadingTeams}
+                >
+                  Preview
+                </Button>
                 <Button
                   type="button"
                   size="sm"
@@ -357,6 +583,7 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
               <div className="divide-y divide-[var(--color-border)] -mx-4 -mb-4">
                 {accesses.map((access) => {
                   const key = `${access.type}-${access.id}`;
+
                   return (
                     <div key={key} className="flex items-center gap-3 px-4 py-3">
                       {access.type === "TEAM" ? (
@@ -366,11 +593,21 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
                       )}
                       <div className="flex-1">
                         <span className="text-sm font-medium">{access.name}</span>
-                        <span className="ml-2 text-xs text-[var(--color-text-muted)]">{access.type.toLowerCase()}</span>
+                        <span className="ml-2 text-xs text-[var(--color-text-muted)]">
+                          {access.type.toLowerCase()}
+                        </span>
                       </div>
                       <Badge variant={accessVariant(access.accessLevel)}>
                         {access.accessLevel.toLowerCase()}
                       </Badge>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() => previewRevokeAccess(access)}
+                      >
+                        Preview
+                      </Button>
                       <button
                         onClick={() => handleRemoveAccess(access)}
                         className="rounded p-1 text-[var(--color-text-muted)] hover:text-danger-600 disabled:cursor-not-allowed disabled:opacity-40"
@@ -391,6 +628,18 @@ export default function AccessManagement({ repositoryId }: AccessManagementProps
           </div>
         </div>
       </Card>
+
+      {previewConfig && (
+        <RelationshipGraphModal
+          open={!!previewConfig}
+          onClose={() => setPreviewConfig(null)}
+          resourceType="repository"
+          resourceId={repositoryId}
+          resourceName={`repository/${repositoryId}`}
+          subject={previewConfig.subject}
+          summary={previewConfig.summary}
+        />
+      )}
     </Section>
   );
 }
