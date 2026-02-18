@@ -1,0 +1,17 @@
+# Team nesting
+team:engineering#child@team:backend
+team:backend#child@team:platform
+team:platform#member@user:alice
+
+# Repo write via team effective member
+repository:backend-api#write@team:engineering#effective_member
+
+# Direct user admin grant
+repository:backend-api#admin@user:alice
+
+# Security read-only access
+repository:backend-api#read@team:security#effective_member
+
+# Branch protection push restriction
+branch:backend-api-main#allowed_pusher@team:platform#effective_member
+branch:backend-api-main#repository@repository:backend-api

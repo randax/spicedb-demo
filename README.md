@@ -178,6 +178,22 @@ See [DEMO_SCRIPT.md](DEMO_SCRIPT.md) for detailed step-by-step presentation scen
 6. **Permission Denied**: Authorization failures and debugging
 7. **SpiceDB Playground**: Interactive schema editing, permission testing, and relationship exploration
 
+## Presentation Deck
+
+A standalone Slidev presentation package is available in [`presentation/`](presentation/):
+
+- `presentation/slides.md`: 24-slide deck (SpiceDB modeling + OWASP permission mistakes)
+- `presentation/demo-runbook.md`: 12-15 minute live demo script
+- `presentation/demo-checklist.md`: preflight and reliability checklist
+- `presentation/command-cheatsheet.md`: talk operator command reference
+
+Quick start:
+
+```bash
+npm --prefix presentation install
+npm --prefix presentation run dev
+```
+
 ## Project Structure
 
 ```

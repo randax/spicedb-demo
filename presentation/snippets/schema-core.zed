@@ -1,0 +1,38 @@
+definition organization {
+    relation owner: user
+    relation admin: user
+    relation member: user
+    relation billing: user
+
+    permission create_team = admin + owner
+    permission create_repository = admin + owner
+    permission invite_member = admin + owner
+    permission manage_billing = billing + owner
+    permission view = member + admin + owner
+}
+
+definition team {
+    relation organization: organization
+    relation child: team
+    relation member: user
+
+    permission effective_member = member + child->effective_member
+
+    permission view = effective_member + organization->view
+    permission manage = organization->admin + organization->owner
+    permission add_member = organization->admin + organization->owner
+}
+
+definition repository {
+    relation organization: organization
+    relation admin: user | team#effective_member
+    relation write: user | team#effective_member
+    relation read: user | team#effective_member
+    relation public_reader: user:*
+
+    permission delete = admin
+    permission push = write + admin
+    permission pull = view
+    permission manage_access = admin + organization->owner
+    permission view = public_reader + read + write + admin
+}

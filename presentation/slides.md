@@ -1,0 +1,678 @@
+---
+theme: slidev-theme-nord
+title: Modeling Permissions with SpiceDB
+titleTemplate: '%s'
+info: |
+  Broken Access Control to Relationship-Based Authorization.
+  Gitty demo aligned with OWASP A01 patterns.
+class: text-left
+highlighter: shiki
+lineNumbers: false
+drawings:
+  enabled: false
+mdc: true
+transition: fade
+---
+
+# Modeling Permissions with SpiceDB
+## From OWASP A01 to Graph-Based Authorization
+
+**Gitty Demo Talk (30-40 min)**
+
+- Audience: Dev/Sec Engineers
+- Format: Concepts + Live Demo + Q&A
+- Focus: Schema, Relations, Permission Modeling, OWASP Mistakes
+
+Source anchors:
+- `README.md`
+- `DEMO_SCRIPT.md`
+- `backend-api/src/main/resources/db/migration/V4__playground_schema.sql`
+- `scripts/seed-spicedb-relationships.sh`
+
+<!--
+Short variant: 30s intro and audience framing.
+Long variant: 90s including why this topic matters in real systems.
+-->
+
+---
+
+# About Me
+
+- Øyvind Randa
+- Solution Architect at Nextgentel
+- Focus: cloud-native architecture, security, and authorization design
+
+<img
+  src="./assets/CloudNativeBergen_Portrett-8.jpg"
+  alt="Øyvind Randa"
+  style="max-width: 320px; border-radius: 12px; margin-top: 12px;"
+/>
+
+<!--
+Short variant: 20-30 seconds intro.
+Long variant: 60 seconds with relevant background and why this topic matters in your daily work.
+-->
+
+---
+
+# Cloud Native Days Norway
+
+<div style="display: flex; align-items: center; gap: 28px; margin-top: 12px;">
+  <div style="flex: 0 0 58%; display: flex; justify-content: center;">
+    <img
+      src="./assets/cndn.png"
+      alt="Cloud Native Days Norway"
+      style="max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 12px;"
+    />
+  </div>
+  <div style="flex: 1;">
+    <ul style="line-height: 1.9; font-size: 1.05rem;">
+      <li>26th and 27th of October</li>
+      <li>@ Kulturhuset</li>
+      <li>Read more: <a href="https://cloudnativedays.no" target="_blank">cloudnativedays.no</a></li>
+    </ul>
+  </div>
+</div>
+
+<!--
+Short variant: 15-20 seconds.
+Long variant: 45 seconds with why attendees should care.
+-->
+
+---
+
+# Session Goals and Runtime
+
+## Goals
+
+1. Understand how SpiceDB models permissions as data.
+2. Learn practical schema patterns: relations, recursion, exclusion.
+3. Map OWASP Broken Access Control mistakes to concrete mitigations.
+4. Leave with a repeatable modeling workflow.
+
+## Timing
+
+- 18-20 min: Concepts + OWASP mistakes
+- 12-15 min: Live demo
+- ~5 min: Wrap + Q&A
+
+<!--
+Short variant: read goals only.
+Long variant: set explicit expectation that this is not a generic RBAC talk.
+-->
+
+---
+
+# Why This Topic: OWASP A01
+
+## Broken Access Control is still the top web risk
+
+Common symptoms:
+
+- Missing object-level authorization (BOLA/IDOR)
+- Missing function-level authorization
+- Cross-tenant data exposure
+- Inconsistent checks between UI and API
+
+Impact:
+
+- Privilege escalation
+- Data exposure across tenants
+- Hard-to-audit authorization behavior
+
+Reference: OWASP Top 10 (A01:2021 Broken Access Control)
+
+<!--
+Short variant: 45s on prevalence and impact.
+Long variant: include one internal/external breach anecdote if you have one.
+-->
+
+---
+
+# Authentication vs Authorization
+
+| Concern | Authentication | Authorization |
+| --- | --- | --- |
+| Question | Who are you? | What can you do here? |
+| Output | Identity/session | Allow or deny action |
+| Typical bug | Session spoofing | Privilege escalation |
+| Scope | User identity | User + action + resource + context |
+
+Key message:
+
+- Being logged in does not imply access.
+- Authorization must be evaluated per action and resource.
+
+<!--
+Short variant: one sentence per row.
+Long variant: highlight that most production incidents are authz logic drift, not identity failures.
+-->
+
+---
+
+# The Anti-Pattern: Scattered Checks
+
+```java
+// controller
+if (!user.isAuthenticated()) return 401;
+
+// service
+if (!orgMember(user, orgId)) throw forbidden();
+
+// repository query
+WHERE repo_id = :repoId AND org_id IN (:userOrgs)
+
+// mutation endpoint elsewhere
+// (forgot to check manage_access)
+```
+
+Why this breaks:
+
+- Logic duplicated across layers
+- Different teams implement checks differently
+- One forgotten check = exploit path
+
+<!--
+Short variant: summarize in 3 bullets.
+Long variant: explain how this also creates testing blind spots.
+-->
+
+---
+
+# SpiceDB in One Slide
+
+SpiceDB externalizes authorization into:
+
+1. **Schema**: what relations/permissions exist.
+2. **Relationships**: runtime data edges.
+3. **Checks**: `subject` has `permission` on `resource`?
+
+This moves from:
+
+- Scattered imperative checks in app code
+
+to:
+
+- Centralized, declarative policy model + consistent evaluation.
+
+<!--
+Short variant: 30s conceptual model.
+Long variant: mention Zanzibar lineage and ReBAC explicitly.
+-->
+
+---
+
+# Mental Model: Authorization as a Graph
+
+```mermaid
+graph LR
+  U[user:alice] -->|member| T1[team:platform]
+  T1 -->|effective_member| T2[team:backend]
+  T2 -->|effective_member| T3[team:engineering]
+  T3 -->|write| R[repository:backend-api]
+```
+
+Permission check = graph traversal over declared rules.
+
+- No hardcoded "if user.role == X" in each endpoint.
+- Access comes from relationship paths.
+
+<!--
+Short variant: walk the path once.
+Long variant: compare this with RBAC role explosion.
+-->
+
+---
+
+# Schema Fundamentals
+
+## `definition` blocks model resource domains
+
+- `definition organization`
+- `definition team`
+- `definition repository`
+- `definition pull_request`
+- `definition branch`
+
+Design rule:
+
+- Model **resource types** and **actions** before coding endpoint checks.
+
+Source:
+- `backend-api/src/main/resources/db/migration/V4__playground_schema.sql`
+
+<!--
+Short variant: one-liner per domain object.
+Long variant: explain why clear type boundaries reduce accidental coupling.
+-->
+
+---
+
+# Relations: Direct vs Inherited
+
+Direct relation examples:
+
+- `organization#owner@user:alice`
+- `team#member@user:bob`
+
+Inherited relation example:
+
+- `team#effective_member` derived via child traversal
+
+Use relation design to encode real org structure, not app convenience.
+
+<!--
+Short variant: direct vs inherited distinction.
+Long variant: discuss when to create explicit direct grants vs inherited paths.
+-->
+
+---
+
+# Permission Expressions
+
+SpiceDB expression building blocks:
+
+- Union: `+`
+- Intersection: `&`
+- Exclusion: `-`
+- Arrow traversal: `->`
+
+Examples:
+
+- `push = write + admin`
+- `approve = repository->write - author`
+- `view = public_reader + read + write + admin`
+
+<!--
+Short variant: 60s operator cheat-sheet.
+Long variant: explain why exclusion is powerful but should be used sparingly.
+-->
+
+---
+
+# Recursive Modeling: `effective_member`
+
+```text
+definition team {
+  relation child: team
+  relation member: user
+  permission effective_member = member + child->effective_member
+}
+```
+
+Why it matters:
+
+- Supports nested teams naturally
+- Avoids duplicating grants to every child team
+- Mirrors how orgs actually evolve
+
+<!--
+Short variant: one path example.
+Long variant: explain performance/complexity implications and why bounded modeling matters.
+-->
+
+---
+
+# Wildcards (`user:*`) and Safe Usage
+
+Useful for intentionally public resources:
+
+```text
+relation public_reader: user:*
+permission view = public_reader + read + write + admin
+```
+
+Safety guidance:
+
+- Restrict wildcard use to explicitly public objects.
+- Review wildcard grants during schema changes.
+- Keep private resources on explicit relations only.
+
+<!--
+Short variant: wildcard = powerful and dangerous.
+Long variant: tie to OWASP misconfiguration examples.
+-->
+
+---
+
+# Relationships as Data Operations
+
+Authorization state changes are data writes:
+
+- Add relationship (grant)
+- Remove relationship (revoke)
+- Read relationships (explain/visualize)
+
+Implications:
+
+- Auditable and testable
+- Versionable with schema and migration history
+- Reproducible across environments
+
+Source:
+- `scripts/seed-spicedb-relationships.sh`
+
+<!--
+Short variant: emphasize operational clarity.
+Long variant: map relationship writes to app-level admin actions.
+-->
+
+---
+
+# Permission Check Lifecycle
+
+1. App receives request `(subject, action, resource)`.
+2. App maps action to permission string.
+3. SpiceDB evaluates declared graph rules.
+4. Decision and reason are returned.
+5. App enforces allow/deny consistently.
+
+Operational best practice:
+
+- Capture check context in logs/debug UI for denied troubleshooting.
+
+<!--
+Short variant: one pass through lifecycle.
+Long variant: show where policy drift is eliminated.
+-->
+
+---
+
+# GitHub-Like Domain Model in This Demo
+
+```mermaid
+graph TD
+  O[organization] --> T[team]
+  O --> R[repository]
+  T --> T
+  T -->|effective_member| U[user]
+  R --> PR[pull_request]
+  R --> B[branch]
+```
+
+Core resources:
+
+- Organizations, teams, repositories
+- Pull requests and branch rules
+
+<!--
+Short variant: explain this as the minimal model.
+Long variant: mention extensions like file-level CODEOWNERS.
+-->
+
+---
+
+# Canonical Schema Snippet (Org + Team)
+
+```text
+definition organization {
+  relation owner: user
+  relation admin: user
+  relation member: user
+
+  permission create_repository = admin + owner
+  permission invite_member = admin + owner
+  permission view = member + admin + owner
+}
+
+definition team {
+  relation organization: organization
+  relation child: team
+  relation member: user
+
+  permission effective_member = member + child->effective_member
+}
+```
+
+Source: `V4__playground_schema.sql`
+
+<!--
+Short variant: focus on view/create/invite and recursion.
+Long variant: discuss role granularity tradeoffs.
+-->
+
+---
+
+# Canonical Schema Snippet (Repo + PR + Branch)
+
+```text
+definition repository {
+  relation admin: user | team#effective_member
+  relation write: user | team#effective_member
+  relation read: user | team#effective_member
+  relation public_reader: user:*
+
+  permission push = write + admin
+  permission manage_access = admin + organization->owner
+}
+
+definition pull_request {
+  permission approve = repository->write - author
+}
+
+definition branch {
+  permission push_restricted = allowed_pusher + repository->admin
+}
+```
+
+Source: `V4__playground_schema.sql`
+
+<!--
+Short variant: one sentence per definition.
+Long variant: explain policy intent for each permission.
+-->
+
+---
+
+# Real Relationship Examples (Seed Data)
+
+```text
+team:engineering#child@team:backend
+team:backend#child@team:platform
+team:platform#member@user:alice
+
+repository:backend-api#write@team:engineering#effective_member
+repository:backend-api#admin@user:alice
+
+branch:backend-api-main#allowed_pusher@team:platform#effective_member
+```
+
+Source:
+- `scripts/seed-spicedb-relationships.sh`
+
+<!--
+Short variant: read top-to-bottom as one access story.
+Long variant: explain how each line changes effective permissions.
+-->
+
+---
+
+# End-to-End Permission Paths
+
+## 1) Team nesting to repository write
+
+- `alice -> platform -> backend -> engineering -> backend-api#write`
+
+## 2) PR approval with exclusion
+
+- `approve = repository->write - author`
+- Author cannot self-approve.
+
+## 3) Branch-restricted push
+
+- Requires `allowed_pusher` or repo admin.
+
+Consistency outcome:
+
+- Same model enforced in UI, API, and git protocol checks.
+
+<!--
+Short variant: enumerate three paths only.
+Long variant: tie each path to a concrete scenario from DEMO_SCRIPT.
+-->
+
+---
+
+# OWASP Mistake 1: BOLA / IDOR (A01)
+
+## What the bug looks like
+
+- Endpoint fetches object by ID but skips object-level authz check.
+
+## How it gets exploited
+
+- Attacker reuses/guesses object IDs and reads unauthorized data.
+
+## SpiceDB counterpattern
+
+- Every request performs explicit permission check on target resource.
+
+## Validate it
+
+- Use Playground Permission Tester and denied path verification.
+
+<!--
+Short variant: keep to threat + mitigation.
+Long variant: include specific repo endpoint examples from your codebase verbally.
+-->
+
+---
+
+# OWASP Mistake 2: Missing Function-Level Auth (A01)
+
+## What the bug looks like
+
+- High-risk mutation endpoint lacks `manage_access`/admin enforcement.
+
+## How it gets exploited
+
+- Non-admin user calls endpoint directly and escalates privileges.
+
+## SpiceDB counterpattern
+
+- Model sensitive actions as explicit permissions.
+- Enforce centrally for every mutation path.
+
+## Validate it
+
+- Negative tests for non-admin users on grant/revoke/role-change endpoints.
+
+<!--
+Short variant: stress endpoint-level risk.
+Long variant: discuss test strategy and policy-as-code review flow.
+-->
+
+---
+
+# OWASP Mistake 3: Tenant Boundary Leak (A01/A04)
+
+## What the bug looks like
+
+- Cross-org grants accepted due to weak ownership/scope checks.
+
+## How it gets exploited
+
+- User in org A gains access to org B repository via malformed relationship.
+
+## SpiceDB counterpattern
+
+- Encode ownership and relationship traversal constraints in schema.
+- Reject cross-tenant paths by design.
+
+## Validate it
+
+- Attempt cross-org team->repo grant and assert deny/conflict.
+
+<!--
+Short variant: one concrete cross-tenant scenario.
+Long variant: add guidance on tenant-aware integration tests.
+-->
+
+---
+
+# OWASP Mistakes 4 & 5
+
+## 4) Policy Drift / Default-Allow Misconfiguration (A04/A05)
+
+- Bug: UI and API use different checks, or wildcard grants are too broad.
+- Exploit: unexpected allow path.
+- Mitigation: single schema source + controlled wildcard usage + assertions.
+- Validation: regression assertions for expected allow/deny matrix.
+
+## 5) Missing Authorization Observability (A09)
+
+- Bug: denied events lack actionable context.
+- Exploit impact: hard incident response and recurring misconfigurations.
+- Mitigation: expose check result + reason + debug trace context.
+- Validation: verify denied UI/log paths are informative.
+
+<!--
+Short variant: quick compare table if time is short.
+Long variant: explain observability as a security control, not just debugging comfort.
+-->
+
+---
+
+# Live Demo Plan (12-15 min) + Wrap
+
+## Demo Objective
+
+Show how centralized relationship-based modeling prevents common access control mistakes.
+
+## Demo Timebox
+
+1. Schema walkthrough (2.5 min)
+2. Team nesting path (2.5 min)
+3. Additive access (2 min)
+4. Denied case + debug trace (2 min)
+5. One OWASP mistake/fix walkthrough (2-3 min)
+
+## Takeaways
+
+- Model permissions as graph data, not scattered endpoint logic.
+- Keep schema and relationship changes versioned and testable.
+- Treat authorization failures as first-class observable events.
+
+<!--
+Short variant: jump straight to live demo after this.
+Long variant: include migration guidance from existing RBAC to SpiceDB.
+-->
+
+---
+hide: true
+---
+
+# Appendix: Fallback Demo Assets
+
+If live demo fails, use screenshots in:
+
+- `presentation/assets/fallback/01-schema.png`
+- `presentation/assets/fallback/02-relationships.png`
+- `presentation/assets/fallback/03-graph-path.png`
+- `presentation/assets/fallback/04-denied-page.png`
+- `presentation/assets/fallback/05-debug-panel.png`
+
+Narrative:
+
+1. Model
+2. Path
+3. Decision
+4. OWASP mitigation
+
+---
+hide: true
+---
+
+# Appendix: References
+
+- OWASP Top 10: A01 Broken Access Control
+- AuthZed video: "Modeling GitHub in SpiceDB"
+- Repo docs:
+  - `README.md`
+  - `DEMO_SCRIPT.md`
+  - `DEMO_GUIDE.md`
+  - `docs/PLAYGROUND_GUIDE.md`
+- Canonical schema:
+  - `backend-api/src/main/resources/db/migration/V4__playground_schema.sql`
+- Seed relationships:
+  - `scripts/seed-spicedb-relationships.sh`

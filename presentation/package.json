@@ -1,0 +1,16 @@
+{
+  "name": "gitty-presentation",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Slidev deck for SpiceDB modeling and OWASP authorization mistakes",
+  "scripts": {
+    "dev": "slidev --open",
+    "build": "slidev build",
+    "export": "slidev export --format pdf"
+  },
+  "devDependencies": {
+    "@slidev/cli": "^52.12.0",
+    "slidev-theme-nord": "^0.0.6",
+    "playwright-chromium": "^1.58.2"
+  }
+}
