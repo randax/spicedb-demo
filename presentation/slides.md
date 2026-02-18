@@ -1,6 +1,6 @@
 ---
 theme: slidev-theme-nord
-title: Modeling Permissions with SpiceDB
+title: Broken Access Control is #1 for a Reason: Fixing Authorization with SpiceDB
 titleTemplate: '%s'
 info: |
   Broken Access Control to Relationship-Based Authorization.
@@ -14,39 +14,31 @@ mdc: true
 transition: fade
 ---
 
-# Modeling Permissions with SpiceDB
-## From OWASP A01 to Graph-Based Authorization
-
-**Gitty Demo Talk (30-40 min)**
-
-- Audience: Dev/Sec Engineers
-- Format: Concepts + Live Demo + Q&A
-- Focus: Schema, Relations, Permission Modeling, OWASP Mistakes
-
-Source anchors:
-- `README.md`
-- `DEMO_SCRIPT.md`
-- `backend-api/src/main/resources/db/migration/V4__playground_schema.sql`
-- `scripts/seed-spicedb-relationships.sh`
-
-<!--
-Short variant: 30s intro and audience framing.
-Long variant: 90s including why this topic matters in real systems.
--->
+<div style="height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;">
+  <h1 style="font-size: 4rem; line-height: 1.1; max-width: 16ch; margin: 0;">
+    Broken Access Control is #1 for a Reason: Fixing Authorization with SpiceDB
+  </h1>
+</div>
 
 ---
 
 # About Me
 
-- Øyvind Randa
-- Solution Architect at Nextgentel
-- Focus: cloud-native architecture, security, and authorization design
-
-<img
-  src="./assets/CloudNativeBergen_Portrett-8.jpg"
-  alt="Øyvind Randa"
-  style="max-width: 320px; border-radius: 12px; margin-top: 12px;"
-/>
+<div style="display: flex; align-items: center; gap: 32px; margin-top: 16px;">
+  <div style="flex: 0 0 46%; display: flex; justify-content: center;">
+    <img
+      src="./assets/CloudNativeBergen_Portrett-8.jpg"
+      alt="Øyvind Randa"
+      style="max-width: 320px; border-radius: 12px;"
+    />
+  </div>
+  <div style="flex: 1;">
+    <ul style="line-height: 1.9; font-size: 1.15rem; margin: 0;">
+      <li>Øyvind Randa</li>
+      <li>Solution Architect at Nextgentel</li>
+    </ul>
+  </div>
+</div>
 
 <!--
 Short variant: 20-30 seconds intro.
@@ -55,50 +47,187 @@ Long variant: 60 seconds with relevant background and why this topic matters in 
 
 ---
 
-# Cloud Native Days Norway
+<div class="cndn-title-wrap">
+  <h1 class="cndn-title">Cloud Native Days Norway</h1>
+</div>
 
-<div style="display: flex; align-items: center; gap: 28px; margin-top: 12px;">
-  <div style="flex: 0 0 58%; display: flex; justify-content: center;">
+<div class="cndn-slide">
+  <div class="cndn-image-panel">
     <img
       src="./assets/cndn.png"
       alt="Cloud Native Days Norway"
       style="max-width: 100%; max-height: 360px; object-fit: contain; border-radius: 12px;"
     />
   </div>
-  <div style="flex: 1;">
-    <ul style="line-height: 1.9; font-size: 1.05rem;">
-      <li>26th and 27th of October</li>
-      <li>@ Kulturhuset</li>
-      <li>Read more: <a href="https://cloudnativedays.no" target="_blank">cloudnativedays.no</a></li>
+  <div class="cndn-copy">
+    <ul class="cndn-facts">
+      <li style="--cndn-delay: 0.42s;">
+        <span class="cndn-label">Dates</span>
+        <span class="cndn-value">26th and 27th of October</span>
+      </li>
+      <li style="--cndn-delay: 0.56s;">
+        <span class="cndn-label">Venue</span>
+        <span class="cndn-value">Kulturhuset</span>
+      </li>
+      <li style="--cndn-delay: 0.7s;">
+        <span class="cndn-label">Website</span>
+        <span class="cndn-value"><a href="https://cloudnativedays.no" target="_blank">cloudnativedays.no</a></span>
+      </li>
     </ul>
   </div>
 </div>
 
+<style>
+.cndn-title-wrap {
+  display: flex;
+  justify-content: center;
+}
+
+.cndn-title {
+  margin: 0 0 8px;
+  text-align: center;
+  font-size: 2.25rem;
+  line-height: 1.1;
+}
+
+.cndn-slide {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 14px;
+  max-width: 960px;
+  width: 100%;
+  margin: 12px auto 0;
+  isolation: isolate;
+}
+
+.cndn-slide::before {
+  content: "";
+  position: absolute;
+  inset: -4% -6%;
+  z-index: -1;
+  background:
+    radial-gradient(circle at 28% 44%, rgba(136, 192, 208, 0.36), transparent 58%),
+    radial-gradient(circle at 78% 52%, rgba(191, 97, 106, 0.22), transparent 48%);
+  filter: blur(20px);
+  opacity: 0;
+  animation: cndnGlow 1.1s ease-out 0.2s forwards;
+}
+
+.cndn-image-panel {
+  flex: 0 0 54%;
+  display: flex;
+  justify-content: center;
+  opacity: 0;
+  transform: translateX(-80px) scale(0.94) rotate(-2deg);
+  animation: cndnImageIn 900ms cubic-bezier(0.21, 1.02, 0.31, 0.99) 120ms forwards;
+}
+
+.cndn-image-panel img {
+  box-shadow: 0 22px 45px rgba(46, 52, 64, 0.28);
+  transform-origin: center center;
+  animation: cndnFloat 5.2s ease-in-out 1.15s infinite;
+}
+
+.cndn-copy {
+  flex: 0 0 36%;
+  max-width: 360px;
+  opacity: 0;
+  transform: translateX(60px);
+  animation: cndnCopyIn 700ms ease-out 280ms forwards;
+}
+
+.cndn-facts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+}
+
+.cndn-facts li {
+  display: grid;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.5);
+  box-shadow: 0 8px 20px rgba(46, 52, 64, 0.14);
+  opacity: 0;
+  transform: translateY(20px);
+  animation: cndnItemIn 560ms cubic-bezier(0.17, 0.84, 0.44, 1) var(--cndn-delay) forwards;
+}
+
+.cndn-label {
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4c566a;
+}
+
+.cndn-value {
+  font-size: 1.02rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.cndn-value a {
+  color: inherit;
+  text-decoration-thickness: 2px;
+}
+
+@keyframes cndnGlow {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes cndnImageIn {
+  from { opacity: 0; transform: translateX(-80px) scale(0.94) rotate(-2deg); }
+  to { opacity: 1; transform: translateX(0) scale(1) rotate(0deg); }
+}
+
+@keyframes cndnCopyIn {
+  from { opacity: 0; transform: translateX(60px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes cndnItemIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes cndnFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+
+@media (max-width: 960px) {
+  .cndn-title {
+    font-size: 1.95rem;
+  }
+
+  .cndn-slide {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+
+  .cndn-image-panel {
+    flex-basis: auto;
+  }
+
+  .cndn-copy {
+    flex-basis: auto;
+    max-width: none;
+  }
+}
+</style>
+
 <!--
 Short variant: 15-20 seconds.
 Long variant: 45 seconds with why attendees should care.
--->
-
----
-
-# Session Goals and Runtime
-
-## Goals
-
-1. Understand how SpiceDB models permissions as data.
-2. Learn practical schema patterns: relations, recursion, exclusion.
-3. Map OWASP Broken Access Control mistakes to concrete mitigations.
-4. Leave with a repeatable modeling workflow.
-
-## Timing
-
-- 18-20 min: Concepts + OWASP mistakes
-- 12-15 min: Live demo
-- ~5 min: Wrap + Q&A
-
-<!--
-Short variant: read goals only.
-Long variant: set explicit expectation that this is not a generic RBAC talk.
 -->
 
 ---
@@ -198,6 +327,73 @@ to:
 <!--
 Short variant: 30s conceptual model.
 Long variant: mention Zanzibar lineage and ReBAC explicitly.
+-->
+
+---
+
+# Google Zanzibar Paper: Why It Matters
+
+`Zanzibar: Google's Consistent, Global Authorization System` (USENIX ATC 2019)
+
+Source: [Pang et al. (USENIX ATC 2019)](https://www.usenix.org/conference/atc19/presentation/pang)
+
+- Established a shared authorization system for many Google products.
+- Introduced a tuple-based relationship model instead of scattered app checks.
+- Demonstrated internet-scale performance with strong consistency guarantees.
+- Became the blueprint for modern ReBAC systems.
+
+Why this matters here:
+
+- SpiceDB follows this architecture and operational model closely.
+
+<!--
+Short variant: 30-45s on context and impact.
+Long variant: explain why centralized authz was needed at Google scale.
+-->
+
+---
+
+# Zanzibar Core Model
+
+Everything is derived from relationship tuples:
+
+```txt
+object#relation@subject
+repository:backend-api#writer@user:alice
+```
+
+Policy logic is userset algebra:
+
+- Union: include from multiple paths
+- Intersection: require multiple conditions
+- Exclusion: allow minus blocked set
+- Recursive traversal: follow graph edges across resources
+
+Check question:
+
+- Is `subject` a member of `object#permission` at this snapshot?
+
+<!--
+Short variant: tuple + one sentence.
+Long variant: tie each operator to a concrete repo/team example.
+-->
+
+---
+
+# Zanzibar Ideas You Should Steal
+
+- Centralize authorization decisions in one service, not per endpoint.
+- Treat permissions as graph data (`tuples`) that can be audited and replayed.
+- Use consistency tokens (`zookie`/`zedtoken`) to avoid stale-read surprises.
+- Keep app code thin: ask `check`, then execute business logic.
+
+Practical effect:
+
+- Fewer authz regressions, easier incident analysis, and safer feature velocity.
+
+<!--
+Short variant: read the four bullets only.
+Long variant: mention the "new enemy" class of bugs prevented by consistency tokens.
 -->
 
 ---
@@ -660,19 +856,7 @@ Narrative:
 4. OWASP mitigation
 
 ---
-hide: true
----
 
-# Appendix: References
-
-- OWASP Top 10: A01 Broken Access Control
-- AuthZed video: "Modeling GitHub in SpiceDB"
-- Repo docs:
-  - `README.md`
-  - `DEMO_SCRIPT.md`
-  - `DEMO_GUIDE.md`
-  - `docs/PLAYGROUND_GUIDE.md`
-- Canonical schema:
-  - `backend-api/src/main/resources/db/migration/V4__playground_schema.sql`
-- Seed relationships:
-  - `scripts/seed-spicedb-relationships.sh`
+<div style="height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;">
+  <h1 style="font-size: 5rem; line-height: 1; margin: 0;">Demo!</h1>
+</div>
