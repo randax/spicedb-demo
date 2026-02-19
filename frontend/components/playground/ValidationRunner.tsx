@@ -17,9 +17,9 @@ export default function ValidationRunner({ result }: ValidationRunnerProps) {
       <div className="flex items-center gap-4">
         <div className="flex items-center gap-2">
           {result.failed === 0 ? (
-            <CheckCircleIcon className="h-5 w-5 text-success-600" />
+            <CheckCircleIcon className="h-5 w-5 text-[var(--color-success)]" />
           ) : (
-            <XCircleIcon className="h-5 w-5 text-danger-600" />
+            <XCircleIcon className="h-5 w-5 text-[var(--color-danger)]" />
           )}
           <span className="text-sm font-semibold">
             {result.failed === 0 ? "All Passed" : `${result.failed} Failed`}
@@ -27,17 +27,17 @@ export default function ValidationRunner({ result }: ValidationRunnerProps) {
         </div>
 
         <div className="flex items-center gap-3 text-xs text-[var(--color-text-muted)]">
-          <span className="text-success-700">{result.passed} passed</span>
-          <span className="text-danger-700">{result.failed} failed</span>
+          <span className="text-[var(--color-success)]">{result.passed} passed</span>
+          <span className="text-[var(--color-danger)]">{result.failed} failed</span>
           <span>{result.totalAssertions} total</span>
         </div>
 
         {/* Progress bar */}
         <div className="flex-1 max-w-xs">
-          <div className="h-2 bg-neutral-200 rounded-full overflow-hidden">
+          <div className="h-2 bg-[var(--color-bg-inset)] rounded-full overflow-hidden">
             <div
               className={`h-full rounded-full transition-all ${
-                result.failed === 0 ? "bg-success-500" : "bg-danger-500"
+                result.failed === 0 ? "bg-[var(--color-success)]" : "bg-[var(--color-danger)]"
               }`}
               style={{ width: `${passRate}%` }}
             />

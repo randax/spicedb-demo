@@ -104,4 +104,42 @@ class PlaygroundServiceValidationTest {
 
         assertFalse(result.valid(), "Expected schema to be invalid for unknown_type");
     }
+
+    @Test
+    @DisplayName("validateSchema accepts recursive relation traversal in permissions")
+    void validateSchemaAcceptsRecursiveRelationTraversal() {
+        String schema = """
+                definition user {}
+
+                definition team {
+                    relation child: team
+                    relation member: user
+
+                    permission effective_member = member + child->effective_member
+                }
+                """;
+
+        SchemaValidationResponse result = playgroundService.validateSchema(schema);
+
+        assertTrue(result.valid(), "Expected recursive relation traversal to be valid, but errors were: " + result.errors());
+    }
+
+    @Test
+    @DisplayName("validateSchema keeps relation traversal valid when static relation targets are unresolved")
+    void validateSchemaAllowsRelationTraversalWhenTargetsUnresolved() {
+        String schema = """
+                definition user {}
+
+                definition team {
+                    relation child:
+                    relation member: user
+
+                    permission effective_member = member + child->effective_member
+                }
+                """;
+
+        SchemaValidationResponse result = playgroundService.validateSchema(schema);
+
+        assertTrue(result.valid(), "Expected declared relation traversal to stay valid, but errors were: " + result.errors());
+    }
 }

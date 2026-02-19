@@ -203,15 +203,17 @@ export default function RelationshipGraph({ nodes, edges, highlightUserId }: Rel
   }, [edges]);
 
   return (
-    <div className="relative h-[500px] w-full border border-[var(--color-border)] rounded-lg overflow-hidden">
+    <div className="playground-graph relative h-[500px] w-full border border-[var(--color-border)] rounded-lg overflow-hidden bg-[var(--color-bg-inset)]">
       <ReactFlow
         nodes={flowNodes}
         edges={flowEdges}
+        className="bg-[var(--color-bg-inset)]"
+        style={{ background: "var(--color-bg-inset)", color: "var(--color-text)" }}
         fitView
         fitViewOptions={{ padding: 0.2 }}
         attributionPosition="bottom-left"
       >
-        <Background color="#d1d5db" gap={20} size={1} />
+        <Background color="var(--color-border)" gap={20} size={1} />
         <Controls />
       </ReactFlow>
 

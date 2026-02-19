@@ -34,20 +34,20 @@ export default function ApplyConfirmDialog({
       <div className="bg-[var(--color-bg)] rounded-lg shadow-xl w-full max-w-2xl mx-4 border border-[var(--color-border)]">
         <div className="px-4 py-3 border-b border-[var(--color-border)]">
           <div className="flex items-center gap-2">
-            <ExclamationTriangleIcon className="h-5 w-5 text-warning-600" />
+            <ExclamationTriangleIcon className="h-5 w-5 text-[var(--color-warning)]" />
             <h3 className="text-sm font-semibold">Confirm Apply Schema</h3>
           </div>
         </div>
 
         <div className="p-4 space-y-3">
           <div className="flex items-center gap-3 text-xs">
-            <span className="px-2 py-0.5 rounded bg-success-100 text-success-800">
+            <span className="px-2 py-0.5 rounded border border-[var(--badge-success-border)] bg-[var(--badge-success-bg)] text-[var(--color-success)]">
               +{summary.added} added
             </span>
-            <span className="px-2 py-0.5 rounded bg-danger-100 text-danger-800">
+            <span className="px-2 py-0.5 rounded border border-[var(--badge-danger-border)] bg-[var(--badge-danger-bg)] text-[var(--color-danger)]">
               -{summary.removed} removed
             </span>
-            <span className="px-2 py-0.5 rounded bg-warning-100 text-warning-800">
+            <span className="px-2 py-0.5 rounded border border-[var(--badge-warning-border)] bg-[var(--badge-warning-bg)] text-[var(--color-warning)]">
               ~{summary.changed} changed
             </span>
           </div>
@@ -58,8 +58,8 @@ export default function ApplyConfirmDialog({
                 key={i}
                 className={cn(
                   "px-2 py-0.5",
-                  line.type === "added" && "bg-success-50 text-success-800",
-                  line.type === "removed" && "bg-danger-50 text-danger-800",
+                  line.type === "added" && "bg-[var(--badge-success-bg)] text-[var(--color-success)]",
+                  line.type === "removed" && "bg-[var(--badge-danger-bg)] text-[var(--color-danger)]",
                   line.type === "unchanged" && "text-[var(--color-text-muted)]"
                 )}
               >

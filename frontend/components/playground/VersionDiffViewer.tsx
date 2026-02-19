@@ -29,9 +29,9 @@ export default function VersionDiffViewer({ diff, onClose }: VersionDiffViewerPr
                 key={i}
                 className={`px-2 py-0.5 rounded-sm ${
                   type === "added"
-                    ? "bg-success-50 text-success-700"
+                    ? "bg-[var(--badge-success-bg)] text-[var(--color-success)]"
                     : type === "removed"
-                    ? "bg-danger-50 text-danger-700"
+                    ? "bg-[var(--badge-danger-bg)] text-[var(--color-danger)]"
                     : "text-[var(--color-text-muted)]"
                 }`}
               >

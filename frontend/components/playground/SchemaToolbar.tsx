@@ -89,7 +89,7 @@ export default function SchemaToolbar({
       <div className="flex items-center gap-2 text-xs text-[var(--color-text-muted)]">
         <span>Version: {currentVersion}</span>
         {hasChanges && (
-          <span className="text-warning-600 font-medium">Unsaved changes</span>
+          <span className="text-[var(--color-warning)] font-medium">Unsaved changes</span>
         )}
       </div>
     </div>

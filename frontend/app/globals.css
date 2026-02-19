@@ -8,6 +8,7 @@
   --color-bg-subtle: #f6f8fa;
   --color-bg-inset: #f6f8fa;
   --color-bg-overlay: #ffffff;
+  --color-surface: #f6f8fa;
 
   --color-border: #d0d7de;
   --color-border-muted: #d8dee4;
@@ -77,6 +78,7 @@
   --color-bg-subtle: #161b22;
   --color-bg-inset: #010409;
   --color-bg-overlay: #161b22;
+  --color-surface: #161b22;
 
   --color-border: #30363d;
   --color-border-muted: #21262d;
@@ -147,6 +149,7 @@
     --color-bg-subtle: #161b22;
     --color-bg-inset: #010409;
     --color-bg-overlay: #161b22;
+    --color-surface: #161b22;
 
     --color-border: #30363d;
     --color-border-muted: #21262d;
@@ -397,6 +400,29 @@
     outline: none;
     box-shadow: 0 0 0 3px var(--color-focus-outline);
   }
+}
+
+.playground-graph .react-flow__controls {
+  border: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  box-shadow: none;
+}
+
+.playground-graph .react-flow__controls-button {
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-bg-subtle);
+  color: var(--color-text-muted);
+}
+
+.playground-graph .react-flow__controls-button:hover {
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.playground-graph .react-flow__attribution {
+  background: var(--color-bg-subtle);
+  border: 1px solid var(--color-border);
+  color: var(--color-text-muted);
 }
 
 @keyframes skeleton-loading {

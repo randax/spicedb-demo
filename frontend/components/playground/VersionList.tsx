@@ -16,14 +16,14 @@ export default function VersionList({ versions, onCompare, onRollback }: Version
       {versions.map((version, index) => (
         <div
           key={version.id}
-          className={`px-4 py-3 ${version.isCurrent ? "bg-primary-50 border-l-2 border-l-primary-500" : ""}`}
+          className={`px-4 py-3 ${version.isCurrent ? "bg-[var(--color-accent-muted)] border-l-2 border-l-[var(--color-accent)]" : ""}`}
         >
           <div className="flex items-start justify-between">
             <div>
               <div className="flex items-center gap-2 mb-1">
                 <span className="font-mono text-sm font-semibold">{version.versionNumber}</span>
                 {version.isCurrent && (
-                  <span className="text-xs font-medium px-1.5 py-0.5 rounded bg-primary-100 text-primary-800">
+                  <span className="text-xs font-medium px-1.5 py-0.5 rounded border border-[var(--badge-info-border)] bg-[var(--badge-info-bg)] text-[var(--color-accent)]">
                     CURRENT
                   </span>
                 )}
@@ -54,7 +54,7 @@ export default function VersionList({ versions, onCompare, onRollback }: Version
               {!version.isCurrent && (
                 <button
                   onClick={() => onRollback(version)}
-                  className="flex items-center gap-1 px-2 py-1 text-xs rounded border border-warning-300 text-warning-700 hover:bg-warning-50 transition-colors"
+                  className="flex items-center gap-1 px-2 py-1 text-xs rounded border border-[var(--badge-warning-border)] text-[var(--color-warning)] hover:bg-[var(--badge-warning-bg)] transition-colors"
                   title="Rollback to this version"
                 >
                   <ArrowPathIcon className="h-3.5 w-3.5" />

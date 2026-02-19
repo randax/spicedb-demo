@@ -67,12 +67,12 @@ export default function AssertionList({
             className={`rounded-lg border p-3 transition-colors ${
               singleResult
                 ? singleResult.passed
-                  ? "border-success-300 bg-success-50 ring-2 ring-success-200"
-                  : "border-danger-300 bg-danger-50 ring-2 ring-danger-200"
+                  ? "border-[var(--badge-success-border)] bg-[var(--badge-success-bg)] ring-2 ring-[var(--badge-success-border)]"
+                  : "border-[var(--badge-danger-border)] bg-[var(--badge-danger-bg)] ring-2 ring-[var(--badge-danger-border)]"
                 : result
                   ? result.passed
-                    ? "border-success-300 bg-success-50"
-                    : "border-danger-300 bg-danger-50"
+                    ? "border-[var(--badge-success-border)] bg-[var(--badge-success-bg)]"
+                    : "border-[var(--badge-danger-border)] bg-[var(--badge-danger-bg)]"
                   : "border-[var(--color-border)]"
             }`}
           >
@@ -81,17 +81,17 @@ export default function AssertionList({
                 <span
                   className={`text-xs font-medium px-1.5 py-0.5 rounded ${
                     assertion.assertionType === "assertTrue"
-                      ? "bg-success-100 text-success-800"
-                      : "bg-danger-100 text-danger-800"
+                      ? "bg-[var(--badge-success-bg)] text-[var(--color-success)]"
+                      : "bg-[var(--badge-danger-bg)] text-[var(--color-danger)]"
                   }`}
                 >
                   {assertion.assertionType}
                 </span>
                 {displayResult && (
                   displayResult.passed ? (
-                    <CheckCircleIcon className="h-4 w-4 text-success-600" />
+                    <CheckCircleIcon className="h-4 w-4 text-[var(--color-success)]" />
                   ) : (
-                    <XCircleIcon className="h-4 w-4 text-danger-600" />
+                    <XCircleIcon className="h-4 w-4 text-[var(--color-danger)]" />
                   )
                 )}
               </div>
@@ -99,25 +99,25 @@ export default function AssertionList({
                 <button
                   onClick={() => handleRunSingle(assertion.id)}
                   disabled={runningId === assertion.id}
-                  className="p-1 rounded text-[var(--color-text-muted)] hover:text-success-600 hover:bg-success-50"
+                  className="p-1 rounded text-[var(--color-text-muted)] hover:text-[var(--color-success)] hover:bg-[var(--badge-success-bg)]"
                   title="Run this assertion"
                 >
                   {runningId === assertion.id ? (
-                    <span className="block h-4 w-4 animate-spin border-2 border-success-600 border-t-transparent rounded-full" />
+                    <span className="block h-4 w-4 animate-spin border-2 border-[var(--color-success)] border-t-transparent rounded-full" />
                   ) : (
                     <PlayIcon className="h-4 w-4" />
                   )}
                 </button>
                 <button
                   onClick={() => onEdit(assertion)}
-                  className="p-1 rounded text-[var(--color-text-muted)] hover:text-primary-600 hover:bg-primary-50"
+                  className="p-1 rounded text-[var(--color-text-muted)] hover:text-[var(--color-accent)] hover:bg-[var(--badge-info-bg)]"
                   title="Edit assertion"
                 >
                   <PencilSquareIcon className="h-4 w-4" />
                 </button>
                 <button
                   onClick={() => onDelete(assertion.id)}
-                  className="p-1 rounded text-[var(--color-text-muted)] hover:text-danger-600 hover:bg-danger-50"
+                  className="p-1 rounded text-[var(--color-text-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--badge-danger-bg)]"
                   title="Delete assertion"
                 >
                   <TrashIcon className="h-4 w-4" />
@@ -147,14 +147,14 @@ export default function AssertionList({
             )}
 
             {displayResult && !displayResult.passed && (
-              <div className="mt-2 text-xs text-danger-700">
+              <div className="mt-2 text-xs text-[var(--color-danger)]">
                 Expected {displayResult.expectedResult ? "ALLOWED" : "DENIED"}, got{" "}
                 {displayResult.actualResult ? "ALLOWED" : "DENIED"}
               </div>
             )}
 
             {singleResult && singleResult.passed && (
-              <div className="mt-2 text-xs text-success-700">
+              <div className="mt-2 text-xs text-[var(--color-success)]">
                 Passed - {singleResult.reason}
               </div>
             )}

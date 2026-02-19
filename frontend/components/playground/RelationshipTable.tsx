@@ -4,12 +4,12 @@ import { TrashIcon } from "@heroicons/react/24/outline";
 import type { RelationshipResponse } from "@/types/playground";
 
 const TYPE_COLORS: Record<string, string> = {
-  user: "text-blue-600 bg-blue-50",
-  organization: "text-purple-600 bg-purple-50",
-  team: "text-green-600 bg-green-50",
-  repository: "text-orange-600 bg-orange-50",
-  pull_request: "text-pink-600 bg-pink-50",
-  branch: "text-cyan-600 bg-cyan-50",
+  user: "text-[var(--color-accent)] bg-[var(--badge-info-bg)] border-[var(--badge-info-border)]",
+  organization: "text-[var(--color-warning)] bg-[var(--badge-warning-bg)] border-[var(--badge-warning-border)]",
+  team: "text-[var(--color-success)] bg-[var(--badge-success-bg)] border-[var(--badge-success-border)]",
+  repository: "text-[var(--color-text)] bg-[var(--badge-neutral-bg)] border-[var(--badge-neutral-border)]",
+  pull_request: "text-[var(--color-danger)] bg-[var(--badge-danger-bg)] border-[var(--badge-danger-border)]",
+  branch: "text-[var(--color-accent)] bg-[var(--color-accent-muted)] border-[var(--color-border)]",
 };
 
 interface RelationshipTableProps {
@@ -58,7 +58,7 @@ export default function RelationshipTable({ relationships, onDelete }: Relations
             <td className="px-4 py-2 text-right">
               <button
                 onClick={() => onDelete(rel.id)}
-                className="p-1 rounded text-[var(--color-text-muted)] hover:text-danger-600 hover:bg-danger-50 transition-colors"
+                className="p-1 rounded text-[var(--color-text-muted)] hover:text-[var(--color-danger)] hover:bg-[var(--badge-danger-bg)] transition-colors"
                 title="Delete relationship"
               >
                 <TrashIcon className="h-4 w-4" />
@@ -72,11 +72,11 @@ export default function RelationshipTable({ relationships, onDelete }: Relations
 }
 
 function TypeBadge({ type, id, label }: { type: string; id: string; label?: string }) {
-  const colorClass = TYPE_COLORS[type] || "text-neutral-600 bg-neutral-50";
+  const colorClass = TYPE_COLORS[type] || "text-[var(--color-text-muted)] bg-[var(--badge-neutral-bg)] border-[var(--badge-neutral-border)]";
   const display = label || id;
   return (
     <span
-      className={`inline-flex items-center gap-1 font-mono text-xs px-1.5 py-0.5 rounded ${colorClass}`}
+      className={`inline-flex items-center gap-1 font-mono text-xs px-1.5 py-0.5 rounded border ${colorClass}`}
       title={`${type}:${id}`}
     >
       <span className="font-semibold">{type}</span>

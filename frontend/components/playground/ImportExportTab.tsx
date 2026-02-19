@@ -202,14 +202,14 @@ export default function ImportExportTab() {
 
         {/* Confirmation Dialog */}
         {showConfirm && (
-          <div className="mt-3 p-3 rounded-md border border-warning-300 bg-warning-50">
+          <div className="mt-3 p-3 rounded-md border border-[var(--badge-warning-border)] bg-[var(--badge-warning-bg)]">
             <div className="flex items-start gap-2">
-              <ExclamationTriangleIcon className="h-5 w-5 text-warning-600 flex-shrink-0 mt-0.5" />
+              <ExclamationTriangleIcon className="h-5 w-5 text-[var(--color-warning)] flex-shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-medium text-warning-800">
+                <p className="text-sm font-medium text-[var(--color-warning)]">
                   Are you sure you want to import?
                 </p>
-                <p className="text-xs text-warning-700 mt-1">
+                <p className="text-xs text-[var(--color-warning)] mt-1">
                   This will apply {previewCounts?.schema || 0} schema, create{" "}
                   {previewCounts?.relationships || 0} relationships, and{" "}
                   {previewCounts?.assertions || 0} assertions.
@@ -224,7 +224,7 @@ export default function ImportExportTab() {
                   </button>
                   <button
                     onClick={() => setShowConfirm(false)}
-                    className="px-3 py-1 text-sm rounded-md border border-warning-300 text-warning-700 hover:bg-warning-100"
+                    className="px-3 py-1 text-sm rounded-md border border-[var(--badge-warning-border)] text-[var(--color-warning)] hover:bg-[var(--badge-warning-bg)]"
                   >
                     Cancel
                   </button>
@@ -245,8 +245,8 @@ export default function ImportExportTab() {
             </div>
             {importResult.errors && importResult.errors.length > 0 && (
               <div className="mt-2">
-                <p className="text-xs font-medium text-danger-700">Errors:</p>
-                <ul className="text-xs text-danger-600 list-disc list-inside mt-1">
+                <p className="text-xs font-medium text-[var(--color-danger)]">Errors:</p>
+                <ul className="text-xs text-[var(--color-danger)] list-disc list-inside mt-1">
                   {importResult.errors.map((error, i) => (
                     <li key={i}>{error}</li>
                   ))}

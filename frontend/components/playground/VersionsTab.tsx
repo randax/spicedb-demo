@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback } from "react";
-import useSWR from "swr";
+import useSWR, { mutate as globalMutate } from "swr";
 import toast from "react-hot-toast";
 import { swrFetcher } from "@/lib/api-client";
 import { rollbackVersion, compareVersions } from "@/lib/playground-api";
@@ -11,6 +11,10 @@ import VersionDiffViewer from "./VersionDiffViewer";
 import RollbackConfirmDialog from "./RollbackConfirmDialog";
 import type { SchemaResponse, SchemaVersionResponse } from "@/types/playground";
 import { saveVersion } from "@/lib/playground-api";
+import {
+  PLAYGROUND_SCHEMA_ROLLBACK_EVENT,
+  type PlaygroundSchemaRollbackEventDetail,
+} from "@/lib/playground-events";
 import { BookmarkIcon } from "@heroicons/react/24/outline";
 
 export default function VersionsTab() {
@@ -61,9 +65,28 @@ export default function VersionsTab() {
     async (versionId: string) => {
       setIsRollingBack(true);
       try {
-        await rollbackVersion(versionId);
-        await mutate();
-        toast.success("Rollback successful");
+        const rolledBackVersion = await rollbackVersion(versionId);
+        await Promise.all([
+          mutate(),
+          globalMutate("/playground/schema", {
+            schemaContent: rolledBackVersion.schemaContent,
+            currentVersion: rolledBackVersion.versionNumber,
+            lastModified: rolledBackVersion.createdAt,
+          }, { revalidate: true }),
+          globalMutate("/playground/schema/versions"),
+        ]);
+        window.dispatchEvent(
+          new CustomEvent<PlaygroundSchemaRollbackEventDetail>(
+            PLAYGROUND_SCHEMA_ROLLBACK_EVENT,
+            {
+              detail: {
+                schemaContent: rolledBackVersion.schemaContent,
+                versionNumber: rolledBackVersion.versionNumber,
+              },
+            }
+          )
+        );
+        toast.success(`Rollback successful (${rolledBackVersion.versionNumber})`);
         setRollbackTarget(null);
       } catch (err) {
         toast.error("Rollback failed: " + (err instanceof Error ? err.message : "Unknown error"));

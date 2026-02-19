@@ -154,13 +154,34 @@ public class PlaygroundService {
                 }
             }
 
-            // Check for undefined types in relation type hints
+            // Check for undefined types in relation type hints and build relation target metadata by definition.
+            Map<String, Map<String, Set<String>>> relationTargetsByDefinition = new HashMap<>();
+            String currentRelationDef = null;
+            int relationDefBraceDepth = 0;
             for (int i = 0; i < lines.length; i++) {
-                String trimmed = lines[i].trim();
+                String line = lines[i];
+                String trimmed = line.trim();
+
+                if (trimmed.startsWith("definition ")) {
+                    currentRelationDef = trimmed.substring(11).split("\\s+")[0].replace("{", "").trim();
+                    relationTargetsByDefinition.putIfAbsent(currentRelationDef, new HashMap<>());
+                    relationDefBraceDepth = countChar(line, '{') - countChar(line, '}');
+                    if (relationDefBraceDepth <= 0 && line.contains("}")) {
+                        currentRelationDef = null;
+                    }
+                    continue;
+                }
+
+                if (currentRelationDef == null) {
+                    continue;
+                }
+
                 if (trimmed.startsWith("relation ") && trimmed.contains(":")) {
+                    String relationName = trimmed.substring(8, trimmed.indexOf(':')).trim();
                     String afterColon = trimmed.substring(trimmed.indexOf(':') + 1).trim();
                     // Parse type references: "user", "user | team#member", "user | team | organization#admin"
                     String[] typeRefs = afterColon.split("\\|");
+                    Set<String> relationTargets = new HashSet<>();
                     for (String typeRef : typeRefs) {
                         String ref = typeRef.trim();
                         if (ref.isEmpty()) continue;
@@ -169,40 +190,89 @@ public class PlaygroundService {
                         // - team#effective_member
                         // - user:*
                         String baseType = extractBaseTypeFromRelationRef(ref);
-                        if (!baseType.isEmpty() && !definedTypes.contains(baseType)) {
-                            errors.add(new ValidationError(i + 1, 1,
-                                    "Undefined type '" + baseType + "' referenced in relation. "
-                                    + "Did you mean one of: " + definedTypes));
+                        if (!baseType.isEmpty()) {
+                            relationTargets.add(baseType);
+                            if (!definedTypes.contains(baseType)) {
+                                errors.add(new ValidationError(i + 1, 1,
+                                        "Undefined type '" + baseType + "' referenced in relation. "
+                                        + "Did you mean one of: " + definedTypes));
+                            }
                         }
                     }
+                    if (!relationName.isEmpty()) {
+                        relationTargetsByDefinition
+                                .computeIfAbsent(currentRelationDef, k -> new HashMap<>())
+                                .put(relationName, relationTargets);
+                    }
+                }
+
+                relationDefBraceDepth += countChar(line, '{') - countChar(line, '}');
+                if (relationDefBraceDepth <= 0 && line.contains("}")) {
+                    currentRelationDef = null;
                 }
             }
 
-            // Build dependency graph, validate permission expression types, and check for circular dependencies
+            // Build dependency graph, validate permission expression dependencies, and check for circular dependencies
             Map<String, Set<String>> depGraph = new HashMap<>();
             String currentDef = null;
+            int permissionDefBraceDepth = 0;
+            Pattern arrowRefPattern = Pattern.compile("([a-z_][a-z0-9_]*)\\s*->");
             for (int i = 0; i < lines.length; i++) {
-                String trimmed = lines[i].trim();
+                String line = lines[i];
+                String trimmed = line.trim();
                 if (trimmed.startsWith("definition ")) {
                     currentDef = trimmed.substring(11).split("\\s+")[0].replace("{", "").trim();
                     depGraph.putIfAbsent(currentDef, new HashSet<>());
+                    permissionDefBraceDepth = countChar(line, '{') - countChar(line, '}');
+                    if (permissionDefBraceDepth <= 0 && line.contains("}")) {
+                        currentDef = null;
+                    }
                 } else if (currentDef != null && trimmed.startsWith("permission ") && trimmed.contains("->")) {
-                    // Extract arrow references like "organization->view" which means this type depends on organization
-                    String expr = trimmed.substring(trimmed.indexOf('=') + 1);
-                    String[] tokens = expr.split("\\s+");
-                    for (String token : tokens) {
-                        if (token.contains("->")) {
-                            String depType = token.split("->")[0].trim();
-                            if (!depType.isEmpty()) {
-                                if (definedTypes.contains(depType)) {
-                                    depGraph.computeIfAbsent(currentDef, k -> new HashSet<>()).add(depType);
-                                } else {
-                                    errors.add(new ValidationError(i + 1, 1,
-                                            "Undefined type '" + depType + "' referenced in permission expression. "
-                                            + "Did you mean one of: " + definedTypes));
-                                }
+                    // Extract arrow references like:
+                    // - organization->view (relation name equals type name)
+                    // - child->effective_member (relation name points to target type(s))
+                    Matcher matcher = arrowRefPattern.matcher(trimmed);
+                    while (matcher.find()) {
+                        String sourceRef = matcher.group(1);
+                        Set<String> targetTypes = new HashSet<>();
+
+                        Map<String, Set<String>> relationTargets = relationTargetsByDefinition
+                                .getOrDefault(currentDef, Map.of());
+                        Set<String> relationResolvedTargets = relationTargets.get(sourceRef);
+                        if (relationResolvedTargets != null) {
+                            if (!relationResolvedTargets.isEmpty()) {
+                                targetTypes.addAll(relationResolvedTargets);
+                            } else {
+                                // Relation exists but static parsing could not infer target types.
+                                // Do not misclassify it as an undefined type token.
+                                continue;
+                            }
+                        } else if (definedTypes.contains(sourceRef)) {
+                            // Backward-compatible fallback for schemas where source token is directly a type.
+                            targetTypes.add(sourceRef);
+                        } else {
+                            errors.add(new ValidationError(i + 1, 1,
+                                    "Undefined type '" + sourceRef + "' referenced in permission expression. "
+                                    + "Did you mean one of: " + definedTypes));
+                            continue;
+                        }
+
+                        for (String depType : targetTypes) {
+                            if (definedTypes.contains(depType)) {
+                                depGraph.computeIfAbsent(currentDef, k -> new HashSet<>()).add(depType);
+                            } else {
+                                errors.add(new ValidationError(i + 1, 1,
+                                        "Undefined type '" + depType + "' referenced in permission expression. "
+                                        + "Did you mean one of: " + definedTypes));
                             }
                         }
+                    }
+                }
+
+                if (currentDef != null) {
+                    permissionDefBraceDepth += countChar(line, '{') - countChar(line, '}');
+                    if (permissionDefBraceDepth <= 0 && line.contains("}")) {
+                        currentDef = null;
                     }
                 }
             }
@@ -250,6 +320,16 @@ public class PlaygroundService {
         }
 
         return candidate.trim();
+    }
+
+    private int countChar(String text, char target) {
+        int count = 0;
+        for (char ch : text.toCharArray()) {
+            if (ch == target) {
+                count++;
+            }
+        }
+        return count;
     }
 
     private boolean detectCycle(String node, Map<String, Set<String>> graph,

@@ -62,7 +62,7 @@ export default function EditAssertionModal({ assertion, onUpdated, onClose }: Ed
                   onChange={() => setAssertionType("assertTrue")}
                   className="accent-success-600"
                 />
-                <span className="text-success-700">assertTrue</span>
+                <span className="text-[var(--color-success)]">assertTrue</span>
                 <span className="text-xs text-[var(--color-text-muted)]">(expect allowed)</span>
               </label>
               <label className="flex items-center gap-1.5 text-sm cursor-pointer">
@@ -74,7 +74,7 @@ export default function EditAssertionModal({ assertion, onUpdated, onClose }: Ed
                   onChange={() => setAssertionType("assertFalse")}
                   className="accent-danger-600"
                 />
-                <span className="text-danger-700">assertFalse</span>
+                <span className="text-[var(--color-danger)]">assertFalse</span>
                 <span className="text-xs text-[var(--color-text-muted)]">(expect denied)</span>
               </label>
             </div>

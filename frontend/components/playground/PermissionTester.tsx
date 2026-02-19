@@ -9,6 +9,7 @@ import {
   searchRepositories,
   getSchemaPermissions,
 } from "@/lib/playground-api";
+import { PLAYGROUND_SCHEMA_ROLLBACK_EVENT } from "@/lib/playground-events";
 import type { PermissionCheckResponse, EntityOption } from "@/types/playground";
 import SearchableDropdown from "@/components/ui/SearchableDropdown";
 import {
@@ -61,14 +62,40 @@ export default function PermissionTester() {
   // Permission dropdown state
   const [availablePermissions, setAvailablePermissions] = useState<string[]>([]);
 
+  const refreshPermissions = useCallback(() => {
+    if (!resourceType) {
+      setAvailablePermissions([]);
+      return;
+    }
+
+    getSchemaPermissions(resourceType)
+      .then((permissions) => {
+        setAvailablePermissions(permissions);
+        if (permission && !permissions.includes(permission)) {
+          setPermission("");
+        }
+      })
+      .catch(() => {
+        setAvailablePermissions([]);
+        setPermission("");
+      });
+  }, [resourceType, permission]);
+
   // Fetch permissions when resourceType changes
   useEffect(() => {
-    if (resourceType) {
-      getSchemaPermissions(resourceType)
-        .then(setAvailablePermissions)
-        .catch(() => setAvailablePermissions([]));
-    }
-  }, [resourceType]);
+    refreshPermissions();
+  }, [refreshPermissions]);
+
+  useEffect(() => {
+    const handleSchemaRollback = () => {
+      refreshPermissions();
+    };
+
+    window.addEventListener(PLAYGROUND_SCHEMA_ROLLBACK_EVENT, handleSchemaRollback);
+    return () => {
+      window.removeEventListener(PLAYGROUND_SCHEMA_ROLLBACK_EVENT, handleSchemaRollback);
+    };
+  }, [refreshPermissions]);
 
   const handleSubjectSearch = useCallback(
     async (query: string) => {
@@ -309,12 +336,12 @@ export default function PermissionTester() {
           <div className="mt-2 p-2 rounded-md border border-[var(--color-border)]">
             <div className="flex items-center gap-2 mb-1">
               {currentResult.allowed ? (
-                <span className="flex items-center gap-1 text-sm font-semibold text-success-700">
+                <span className="flex items-center gap-1 text-sm font-semibold text-[var(--color-success)]">
                   <CheckCircleIcon className="h-5 w-5" />
                   ALLOWED
                 </span>
               ) : (
-                <span className="flex items-center gap-1 text-sm font-semibold text-danger-700">
+                <span className="flex items-center gap-1 text-sm font-semibold text-[var(--color-danger)]">
                   <XCircleIcon className="h-5 w-5" />
                   DENIED
                 </span>
@@ -356,9 +383,9 @@ export default function PermissionTester() {
             >
               <div className="flex items-center gap-2">
                 {entry.result.allowed ? (
-                  <CheckCircleIcon className="h-4 w-4 text-success-600 flex-shrink-0" />
+                  <CheckCircleIcon className="h-4 w-4 text-[var(--color-success)] flex-shrink-0" />
                 ) : (
-                  <XCircleIcon className="h-4 w-4 text-danger-600 flex-shrink-0" />
+                  <XCircleIcon className="h-4 w-4 text-[var(--color-danger)] flex-shrink-0" />
                 )}
                 <span className="text-xs font-mono truncate">
                   {entry.subjectDisplay} {entry.permission} {entry.resourceDisplay}

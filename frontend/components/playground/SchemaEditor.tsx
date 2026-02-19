@@ -9,6 +9,10 @@ import { swrFetcher } from "@/lib/api-client";
 import { applySchema, validateSchema, saveVersion } from "@/lib/playground-api";
 import { calculateDiff } from "@/lib/diff-utils";
 import { registerSpiceDbLanguage, type Monaco } from "@/lib/spicedb-intellisense";
+import {
+  PLAYGROUND_SCHEMA_ROLLBACK_EVENT,
+  type PlaygroundSchemaRollbackEventDetail,
+} from "@/lib/playground-events";
 import SchemaToolbar from "./SchemaToolbar";
 import SaveVersionModal from "./SaveVersionModal";
 import ApplyConfirmDialog from "./ApplyConfirmDialog";
@@ -30,12 +34,55 @@ export default function SchemaEditor() {
   const [showDiff, setShowDiff] = useState(false);
   const [showApplyConfirm, setShowApplyConfirm] = useState(false);
   const editorRef = useRef<unknown>(null);
+  const lastLoadedSchemaRef = useRef<string | null>(null);
 
   useEffect(() => {
-    if (schemaData?.schemaContent && !editorContent) {
-      setEditorContent(schemaData.schemaContent);
+    const incomingSchema = schemaData?.schemaContent;
+    if (!incomingSchema) {
+      return;
     }
-  }, [schemaData, editorContent]);
+
+    setEditorContent((currentEditor) => {
+      const previousLoadedSchema = lastLoadedSchemaRef.current;
+
+      // Initial load: hydrate editor from backend schema.
+      if (previousLoadedSchema === null) {
+        lastLoadedSchemaRef.current = incomingSchema;
+        return currentEditor || incomingSchema;
+      }
+
+      const editorMatchesLastLoadedSchema = currentEditor === previousLoadedSchema;
+      lastLoadedSchemaRef.current = incomingSchema;
+
+      // Only auto-sync when the editor has no unsaved local edits.
+      if (editorMatchesLastLoadedSchema) {
+        return incomingSchema;
+      }
+
+      return currentEditor;
+    });
+  }, [schemaData?.schemaContent]);
+
+  useEffect(() => {
+    const handleSchemaRollback = (event: Event) => {
+      const customEvent = event as CustomEvent<PlaygroundSchemaRollbackEventDetail>;
+      const rolledBackSchema = customEvent.detail?.schemaContent;
+      if (!rolledBackSchema) {
+        return;
+      }
+
+      // Rollback is an explicit user action: always sync editor to rolled-back schema.
+      lastLoadedSchemaRef.current = rolledBackSchema;
+      setEditorContent(rolledBackSchema);
+      setValidationResult(null);
+      localStorage.removeItem("playground-schema-draft");
+    };
+
+    window.addEventListener(PLAYGROUND_SCHEMA_ROLLBACK_EVENT, handleSchemaRollback);
+    return () => {
+      window.removeEventListener(PLAYGROUND_SCHEMA_ROLLBACK_EVENT, handleSchemaRollback);
+    };
+  }, []);
 
   // Auto-save draft to localStorage
   useEffect(() => {
@@ -167,8 +214,8 @@ export default function SchemaEditor() {
                   key={i}
                   className={cn(
                     "px-2 py-0.5",
-                    line.type === "added" && "bg-success-50 text-success-800",
-                    line.type === "removed" && "bg-danger-50 text-danger-800",
+                    line.type === "added" && "bg-[var(--badge-success-bg)] text-[var(--color-success)]",
+                    line.type === "removed" && "bg-[var(--badge-danger-bg)] text-[var(--color-danger)]",
                     line.type === "unchanged" && "text-[var(--color-text-muted)]"
                   )}
                 >
@@ -209,12 +256,12 @@ export default function SchemaEditor() {
 
       {/* Validation Errors Panel */}
       {validationResult && !validationResult.valid && (
-        <div className="border-t border-[var(--color-border)] bg-danger-50 px-4 py-2 max-h-32 overflow-auto">
-          <h4 className="text-xs font-semibold text-danger-800 mb-1">
+        <div className="border-t border-[var(--badge-danger-border)] bg-[var(--badge-danger-bg)] px-4 py-2 max-h-32 overflow-auto">
+          <h4 className="text-xs font-semibold text-[var(--color-danger)] mb-1">
             Validation Errors ({validationResult.errors.length})
           </h4>
           {validationResult.errors.map((error, i) => (
-            <div key={i} className="text-xs text-danger-700 py-0.5">
+            <div key={i} className="text-xs text-[var(--color-danger)] py-0.5">
               {error.line && <span className="font-mono mr-2">Line {error.line}:</span>}
               {error.message}
             </div>
