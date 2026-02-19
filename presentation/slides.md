@@ -238,18 +238,18 @@ Long variant: 45 seconds with why attendees should care.
 
 Common symptoms:
 
-- Missing object-level authorization (BOLA/IDOR)
-- Missing function-level authorization
-- Cross-tenant data exposure
-- Inconsistent checks between UI and API
+- Changing an ID in a URL/API returns someone else's data
+- A normal user can still perform admin-only actions
+- One customer can accidentally see another customer's data
+- UI hides an action, but the API still allows it
 
 Impact:
 
-- Privilege escalation
-- Data exposure across tenants
-- Hard-to-audit authorization behavior
+- Security incidents that are hard to detect early
+- Customer trust drops when data boundaries fail
+- Compliance and audit findings, plus expensive firefighting
 
-Reference: OWASP Top 10 (A01:2021 Broken Access Control)
+Reference: [OWASP Top 10 2025 - A01 Broken Access Control](https://owasp.org/Top10/2025/A01_2025-Broken_Access_Control/)
 
 <!--
 Short variant: 45s on prevalence and impact.
@@ -573,8 +573,76 @@ Long variant: show where policy drift is eliminated.
 -->
 
 ---
+layout: two-cols
+class: compact-architecture
+---
+
+# Gitty Demo App: Architecture Overview
+
+```mermaid
+graph LR
+  FE[Frontend Browser<br/>Next.js] -->|REST + WebSocket| API[backend-api<br/>Spring Boot]
+  FE -->|OIDC login| ZIT[Zitadel]
+  API -->|token validation| ZIT
+
+  API -->|authorization checks| SDB[SpiceDB]
+  API -->|application data| PG[(PostgreSQL)]
+
+  GC[Git Client] -->|clone/push/pull| GIT[backend-git<br/>Spring Boot + JGit]
+  GIT -->|authorization checks| SDB
+  GIT -->|metadata| PG
+  GIT -->|repo files| GV[(Git repos volume)]
+```
+
+::right::
+
+### Key point
+
+- UI requests and `git push/pull` both enforce access through the same SpiceDB policy layer.
+- App data and git metadata remain in PostgreSQL; policy decisions come from SpiceDB.
+
+<style>
+.slidev-layout.compact-architecture h1 {
+  margin-bottom: 0.2rem;
+}
+
+.slidev-layout.compact-architecture .mermaid {
+  transform: scale(0.8);
+  transform-origin: top left;
+}
+
+.slidev-layout.compact-architecture .col-right {
+  font-size: 0.8rem;
+  line-height: 1.25;
+}
+
+.slidev-layout.compact-architecture .col-right h3 {
+  margin: 0.2rem 0 0.3rem;
+  font-size: 0.95rem;
+}
+
+.slidev-layout.compact-architecture .col-right ul {
+  margin-top: 0.1rem;
+  padding-left: 1rem;
+}
+
+.slidev-layout.compact-architecture .col-right li {
+  margin: 0 0 0.45rem;
+}
+</style>
+
+<!--
+Short variant: walk the two paths (UI and git client) and point to shared SpiceDB.
+Long variant: call out that centralized authz prevents policy drift between services.
+-->
+
+---
+class: compact-domain-model
+---
 
 # GitHub-Like Domain Model in This Demo
+
+<div class="domain-mermaid">
 
 ```mermaid
 graph TD
@@ -586,10 +654,38 @@ graph TD
   R --> B[branch]
 ```
 
+</div>
+
 Core resources:
 
 - Organizations, teams, repositories
 - Pull requests and branch rules
+
+<style>
+.slidev-layout.compact-domain-model h1 {
+  margin-bottom: 0.3rem;
+}
+
+.slidev-layout.compact-domain-model .domain-mermaid {
+  margin-top: -0.35rem;
+  margin-bottom: -0.2rem;
+}
+
+.slidev-layout.compact-domain-model .domain-mermaid .mermaid {
+  transform: scale(0.9);
+  transform-origin: top center;
+}
+
+.slidev-layout.compact-domain-model ul {
+  margin-top: 0.2rem;
+  font-size: 0.92rem;
+  line-height: 1.2;
+}
+
+.slidev-layout.compact-domain-model li {
+  margin: 0.08rem 0;
+}
+</style>
 
 <!--
 Short variant: explain this as the minimal model.
