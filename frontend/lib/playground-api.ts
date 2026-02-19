@@ -22,8 +22,20 @@ export async function getSchema(): Promise<SchemaResponse> {
   return res.data;
 }
 
-export async function applySchema(schemaContent: string): Promise<SchemaResponse> {
-  const res = await clientApi.post<SchemaResponse>("/playground/schema", { schemaContent });
+interface ApplySchemaOptions {
+  name?: string;
+  description?: string;
+}
+
+export async function applySchema(
+  schemaContent: string,
+  options?: ApplySchemaOptions
+): Promise<SchemaResponse> {
+  const res = await clientApi.post<SchemaResponse>("/playground/schema", {
+    schemaContent,
+    name: options?.name,
+    description: options?.description,
+  });
   return res.data;
 }
 

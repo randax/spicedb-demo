@@ -1,28 +1,32 @@
 # SpiceDB Permissions Demo Guide
 
-A step-by-step walkthrough that builds SpiceDB permissions from scratch using the Playground UI. At each step, you log in as a different user to see how permissions affect what they can see and do.
+Run this as a strict, repeatable walkthrough in either Evolve Mode (build from minimal schema) or Preloaded Mode (fully prepared rehearsal state).
 
-## Prerequisites
+## Demo Outcome
+1. In Evolve Mode, build the permission model incrementally from minimal schema `definition user {}`.
+2. Keep assertions green at the end of each step.
+3. Confirm app UI behavior matches expected org and repository visibility.
 
-1. Start the stack **without** SpiceDB seed data:
+## Choose Start Mode
+Choose one start mode before you begin.
 
-   ```bash
-   SEED_SPICEDB=false docker compose up -d
-   ```
+- **Evolve Mode (default):** Start from minimal schema `definition user {}` and build the schema and relationships step by step.
+- **Preloaded Mode (optional):** Start with fully developed schema and pre-populated relationships for fast rehearsal.
 
-2. Wait for all services to be healthy:
+Hard rule when switching modes: always run `docker compose down -v` first.
 
-   ```bash
-   docker compose ps
-   ```
+## Frontend Compatibility Guardrail
+Use only relation names currently supported in the frontend relationship form.
 
-3. Open two browser tabs:
-   - **App**: <http://localhost:3000>
-   - **Playground**: <http://localhost:3000/playground> (log in as any user first)
+| Resource Type | Allowed Relations |
+|---------------|-------------------|
+| `organization` | `owner`, `admin`, `member`, `billing` |
+| `team` | `organization`, `child`, `member` |
+| `repository` | `organization`, `admin`, `write`, `read`, `public_reader` |
+| `pull_request` | `repository`, `author`, `reviewer` |
+| `branch` | `repository`, `allowed_pusher`, `allowed_deleter` |
 
-4. All demo users share the same password: `Password1!`
-
-> **Tip:** To switch users, sign out at <http://localhost:3000/api/auth/signout> then log in as the next user. Usernames are `<name>@gitty.dev` (e.g., `alice@gitty.dev`).
+Hard rule: do not introduce new relation names in this guide.
 
 ---
 
@@ -75,367 +79,678 @@ A step-by-step walkthrough that builds SpiceDB permissions from scratch using th
 | backend-api main    | `180b0000-0000-0000-0000-000000000001` | backend-api | main      |
 | backend-api release | `180b0000-0000-0000-0000-000000000002` | backend-api | release/* |
 
+### Login and Navigation Shortcuts
+- App: <http://localhost:3000>
+- Playground: <http://localhost:3000/playground>
+- Sign out first: <http://localhost:3000/api/auth/signout>
+- Shared password for all users: `Password1!`
+
 ---
 
-## How to Add Relationships in the Playground
+## Step 0A: Start Evolve Mode
 
-1. Go to the **Relationships** tab in the Playground
-2. Click the **+ Add** button
-3. Fill in the form:
-   - **Resource Type**: select from dropdown (e.g., `organization`)
-   - **Resource ID**: search and select the entity (e.g., search "Acme")
-   - **Relation**: select from dropdown (e.g., `owner`)
-   - **Subject Type**: select from dropdown (e.g., `user`)
-   - **Subject ID**: search and select the entity (e.g., search "Alice")
-   - **Subject Relation** (optional): type if needed (e.g., `effective_member`)
-4. Click **Create**
+### Goal
+Start from minimal schema and evolve forward.
+
+### Actions (UI clicks)
+1. In terminal, run:
+   ```bash
+   docker compose down -v
+   SEED_SPICEDB=false docker compose up -d
+   docker compose ps
+   ```
+2. Open <http://localhost:3000/playground> and sign in.
+3. Open the `Schema` tab.
+4. Replace schema content with:
+   ```zed
+   definition user {}
+   ```
+5. Click `Validate`, then `Apply Schema`.
+6. Open `Versions` tab and save version name `E0-USER-ONLY`.
+
+### Expected Pass Condition
+`docker compose ps` shows `gitty-api`, `gitty-frontend`, `gitty-zitadel`, and `gitty-spicedb` as running/healthy, and current schema is exactly `definition user {}`.
+
+### If It Fails
+- Wait 30-60 seconds and run `docker compose ps` again.
+- If any service is not healthy, inspect logs with `docker compose logs <service-name>`.
+- If schema apply fails, confirm the schema editor contains only `definition user {}`.
+
+---
+
+## Step 0B: Start Preloaded Mode
+
+### Goal
+Start with fully developed schema and populated relationships.
+
+### Actions (UI clicks)
+1. In terminal, run:
+   ```bash
+   docker compose down -v
+   SEED_SPICEDB=true docker compose up -d
+   docker compose ps
+   ```
+2. Optional seed verification:
+   ```bash
+   ./scripts/verify-seed-data.sh
+   ```
+3. Open <http://localhost:3000/playground> and sign in.
+
+### Expected Pass Condition
+`docker compose ps` shows `gitty-api`, `gitty-frontend`, `gitty-zitadel`, and `gitty-spicedb` as running/healthy, and relationships are already present in Playground.
+
+### If It Fails
+- Run `docker compose down -v` and retry Step 0B.
+- If verification fails, inspect `seed-spicedb`, `gitty-api`, and `postgresql` logs.
+
+---
+
+## Evolve Mode Canonical Schema Build (Required Before Step 1)
+
+Run this section only if you started with **Step 0A (Evolve Mode)**.
+
+1. **Stage E1 - Add `organization` definition**
+   - In `Schema` tab, append:
+   ```zed
+   definition organization {
+       relation owner: user
+       relation admin: user
+       relation member: user
+       relation billing: user
+
+       permission create_team = admin + owner
+       permission create_repository = admin + owner
+       permission invite_member = admin + owner
+       permission manage_billing = billing + owner
+       permission view = member + admin + owner
+   }
+   ```
+   - Click `Validate` then `Apply Schema`.
+   - Save version `E1-ORGANIZATION`.
+
+2. **Stage E2 - Add `team` definition**
+   - In `Schema` tab, append:
+   ```zed
+   definition team {
+       relation organization: organization
+       relation child: team
+       relation member: user
+
+       permission effective_member = member + child->effective_member
+
+       permission view = effective_member + organization->view
+       permission manage = organization->admin + organization->owner
+       permission add_member = organization->admin + organization->owner
+   }
+   ```
+   - Click `Validate` then `Apply Schema`.
+   - Save version `E2-TEAM`.
+
+3. **Stage E3 - Add `repository` definition**
+   - In `Schema` tab, append:
+   ```zed
+   definition repository {
+       relation organization: organization
+       relation admin: user | team#effective_member
+       relation write: user | team#effective_member
+       relation read: user | team#effective_member
+       relation public_reader: user:*
+
+       permission delete = admin
+       permission push = write + admin
+       permission pull = view
+       permission manage_access = admin + organization->owner
+       permission view = public_reader + read + write + admin + organization->view
+   }
+   ```
+   - Click `Validate` then `Apply Schema`.
+   - Save version `E3-REPOSITORY`.
+
+4. **Stage E4 - Add `pull_request` definition**
+   - In `Schema` tab, append:
+   ```zed
+   definition pull_request {
+       relation repository: repository
+       relation author: user
+       relation reviewer: user
+
+       permission view = repository->pull
+       permission approve = repository->write - author
+       permission merge = repository->write
+       permission close = repository->write + author
+   }
+   ```
+   - Click `Validate` then `Apply Schema`.
+   - Save version `E4-PULL-REQUEST`.
+
+5. **Stage E5 - Add `branch` definition**
+   - In `Schema` tab, append:
+   ```zed
+   definition branch {
+       relation repository: repository
+       relation allowed_pusher: user | team#effective_member
+       relation allowed_deleter: user | team#effective_member
+
+       permission push_unrestricted = repository->push
+       permission push_restricted = allowed_pusher + repository->admin
+       permission delete_unrestricted = repository->delete
+       permission delete_restricted = allowed_deleter + repository->admin
+   }
+   ```
+   - Click `Validate` then `Apply Schema`.
+   - Save version `E5-BRANCH`.
+
+After Stage E5, continue to Step 1.
+
+---
+
+## Preloaded Mode Fast-Start Path
+
+If you started with **Step 0B (Preloaded Mode)**:
+1. Skip `Evolve Mode Canonical Schema Build` and skip relationship-creation steps.
+2. Jump directly to `End-to-End Verification` and run the assertion matrix.
+3. Use app UI spot checks from Steps 1-9 as needed.
+4. Optional rollback exercise:
+   - Open `Versions` tab.
+   - Compare `v1.0.1` and `v1.0.0`.
+   - Roll back to `v1.0.0` and run validation (expect repository-visibility canary failures).
+   - Roll forward by rolling back to latest `v1.0.1` and run validation again.
 
 ---
 
 ## Step 1: Organization Ownership
 
-**Concept:** Direct role assignment. The `owner` role implies `view` permission.
+### Goal
+Create the first org relationship and prove owner can view the organization.
 
-### Add this relationship
+### Actions (UI clicks)
+1. Open <http://localhost:3000/playground> and sign in as `alice@gitty.dev` / `Password1!`.
+2. Go to `Relationships` tab.
+3. Click `Add Relationship`.
+4. Fill and submit:
+   - Resource Type: `organization`
+   - Resource ID: `b2000000-0000-0000-0000-000000000001` (Acme Corp)
+   - Relation: `owner`
+   - Subject Type: `user`
+   - Subject ID: `a1000000-0000-0000-0000-000000000001` (Alice)
+5. Verify UI outcome:
+   - Open <http://localhost:3000/api/auth/signout>
+   - Sign in as Alice
+   - Go to `Dashboard`
+   - Confirm Acme Corp is visible
 
-| Resource Type | Resource        | Relation | Subject Type | Subject | Subject Relation |
-|---------------|-----------------|----------|--------------|---------|------------------|
-| organization  | Acme Corp       | owner    | user         | Alice   | -                |
+### Relationships to Add
+| Resource Type | Resource ID | Relation | Subject Type | Subject ID | Subject Relation |
+|---------------|-------------|----------|--------------|------------|------------------|
+| `organization` | `b2000000-0000-0000-0000-000000000001` | `owner` | `user` | `a1000000-0000-0000-0000-000000000001` | - |
 
-### Verify
+### Assertions to Add/Update
+| Change | Type | Subject | Permission | Resource | Expected |
+|--------|------|---------|------------|----------|----------|
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000001` | `view` | `organization:b2000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertFalse` | `user:a1000000-0000-0000-0000-000000000005` | `view` | `organization:b2000000-0000-0000-0000-000000000001` | Deny |
 
-- **Log in as Alice** (`alice@gitty.dev` / `Password1!`)
-  - Go to Dashboard -> Alice sees **Acme Corp** listed
-- **Log in as Bob** (`bob@gitty.dev` / `Password1!`)
-  - Go to Dashboard -> Bob sees **nothing** (no permissions yet)
+### Run Validation
+In `Assertions` tab, click `Run Validation`.
 
-### What happened?
+### Expected Result
+All assertions pass.
 
-Alice was given the `owner` role on Acme Corp. In the SpiceDB schema, `owner` is included in the `view` permission:
-
-```
-permission view = owner + admin + member
-```
-
-Since Bob has no relationship to any organization, his dashboard is empty.
+### If It Fails
+- Confirm relationship was created with exact UUIDs.
+- Confirm assertion subject/resource strings use `type:id` format.
 
 ---
 
 ## Step 2: Organization Roles
 
-**Concept:** Role hierarchy. `owner`, `admin`, and `member` all grant `view` permission.
+### Goal
+Add admin/member roles and confirm org visibility for those roles.
 
-### Add these relationships
+### Actions (UI clicks)
+1. Stay in Playground `Relationships` tab.
+2. Add the three relationships from the table below.
+3. Verify UI outcome for each user:
+   - Open <http://localhost:3000/api/auth/signout>
+   - Sign in as user
+   - Go to `Dashboard`
+   - Confirm Acme Corp is visible for Bob, Charlie, and Diana
 
-| Resource Type | Resource  | Relation | Subject Type | Subject | Subject Relation |
-|---------------|-----------|----------|--------------|---------|------------------|
-| organization  | Acme Corp | admin    | user         | Bob     | -                |
-| organization  | Acme Corp | member   | user         | Charlie | -                |
-| organization  | Acme Corp | member   | user         | Diana   | -                |
+### Relationships to Add
+| Resource Type | Resource ID | Relation | Subject Type | Subject ID | Subject Relation |
+|---------------|-------------|----------|--------------|------------|------------------|
+| `organization` | `b2000000-0000-0000-0000-000000000001` | `admin` | `user` | `a1000000-0000-0000-0000-000000000002` | - |
+| `organization` | `b2000000-0000-0000-0000-000000000001` | `member` | `user` | `a1000000-0000-0000-0000-000000000003` | - |
+| `organization` | `b2000000-0000-0000-0000-000000000001` | `member` | `user` | `a1000000-0000-0000-0000-000000000004` | - |
 
-### Verify
+### Assertions to Add/Update
+| Change | Type | Subject | Permission | Resource | Expected |
+|--------|------|---------|------------|----------|----------|
+| Keep | `assertTrue` | `user:a1000000-0000-0000-0000-000000000001` | `view` | `organization:b2000000-0000-0000-0000-000000000001` | Allow |
+| Keep | `assertFalse` | `user:a1000000-0000-0000-0000-000000000005` | `view` | `organization:b2000000-0000-0000-0000-000000000001` | Deny |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000002` | `view` | `organization:b2000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000003` | `view` | `organization:b2000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000004` | `view` | `organization:b2000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertFalse` | `user:a1000000-0000-0000-0000-000000000004` | `manage_billing` | `organization:b2000000-0000-0000-0000-000000000001` | Deny |
 
-- **Log in as Bob** -> Dashboard shows **Acme Corp**
-- **Log in as Charlie** -> Dashboard shows **Acme Corp**
-- **Log in as Diana** -> Dashboard shows **Acme Corp**
+### Run Validation
+In `Assertions` tab, click `Run Validation`.
 
-### What happened?
+### Expected Result
+All assertions pass.
 
-All three roles (`owner`, `admin`, `member`) are unioned in the `view` permission. This means any of these roles grants visibility. But they differ for other permissions:
-
-- Only `owner` and `admin` can `invite_member`
-- Only `owner` can `manage_billing`
-- Only `owner` and `admin` can `create_repository`
-
-You can verify these differences using the **Permission Tester** tab.
+### If It Fails
+- Recheck relation names: use `admin` and `member` exactly.
+- Recheck that all subjects are Acme users, not TechStart users.
 
 ---
 
 ## Step 3: Repository-Organization Link
 
-**Concept:** Repos belong to an organization. Org members inherit `view` permission on the org's repos.
+### Goal
+Link repositories to Acme and confirm org members can view repos through org visibility.
 
-### Add these relationships
+### Actions (UI clicks)
+1. In Playground `Relationships` tab, add the three relationships below.
+2. Verify UI outcome:
+   - Open <http://localhost:3000/api/auth/signout>
+   - Sign in as `charlie@gitty.dev`
+   - Navigate to `Organizations` -> `Acme Corp`
+   - Confirm repos `backend-api`, `frontend-app`, and `docs` are listed
 
-| Resource Type | Resource     | Relation     | Subject Type | Subject   | Subject Relation |
-|---------------|--------------|--------------|--------------|-----------|------------------|
-| repository    | backend-api  | organization | organization | Acme Corp | -                |
-| repository    | frontend-app | organization | organization | Acme Corp | -                |
-| repository    | docs         | organization | organization | Acme Corp | -                |
+### Relationships to Add
+| Resource Type | Resource ID | Relation | Subject Type | Subject ID | Subject Relation |
+|---------------|-------------|----------|--------------|------------|------------------|
+| `repository` | `d4000000-0000-0000-0000-000000000001` | `organization` | `organization` | `b2000000-0000-0000-0000-000000000001` | - |
+| `repository` | `d4000000-0000-0000-0000-000000000002` | `organization` | `organization` | `b2000000-0000-0000-0000-000000000001` | - |
+| `repository` | `d4000000-0000-0000-0000-000000000003` | `organization` | `organization` | `b2000000-0000-0000-0000-000000000001` | - |
 
-### Verify
+### Assertions to Add/Update
+| Change | Type | Subject | Permission | Resource | Expected |
+|--------|------|---------|------------|----------|----------|
+| Keep | `assertTrue` | `user:a1000000-0000-0000-0000-000000000003` | `view` | `organization:b2000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000003` | `view` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertFalse` | `user:a1000000-0000-0000-0000-000000000005` | `view` | `repository:d4000000-0000-0000-0000-000000000001` | Deny |
 
-- **Log in as Alice** -> Navigate to Acme Corp -> sees all 3 repos listed
-- **Log in as Bob** -> Navigate to Acme Corp -> sees all 3 repos listed
-- **Log in as Charlie** -> Navigate to Acme Corp -> sees all 3 repos listed
+### Run Validation
+In `Assertions` tab, click `Run Validation`.
 
-### What happened?
+### Expected Result
+All assertions pass.
 
-The repository schema defines:
-
-```
-permission view = admin + organization->view + write + read + public_reader
-```
-
-By linking repos to the Acme Corp organization, anyone who can `view` the org (alice, bob, charlie, diana) can now also `view` the repos. No one can `push` yet though - that requires `write` or `admin` access.
+### If It Fails
+- Confirm each repository has exactly one `organization` relation to Acme.
+- Confirm resource type is `repository`, not `organization`.
 
 ---
 
-## Step 4: Team Structure and Hierarchy
+## Step 3A: Schema Checkpoint 1 (Expression Change Only)
 
-**Concept:** Nested teams with recursive `effective_member`. A member of a child team is an effective member of all parent teams.
+### Goal
+Show how a permission-expression change flips an existing assertion, then restore it.
 
-### Add these relationships
+### Actions (UI clicks)
+1. Open Playground `Versions` tab and save version name `S3-BASELINE`.
+2. Open `Schema` tab.
+3. Find repository `view` permission and temporarily remove org inheritance.
+4. Apply schema and save version `S3-BREAK-ORG-INHERITANCE`.
 
-Create the team structure and assign members. Add them one at a time:
-
-**Team organization links:**
-
-| Resource Type | Resource    | Relation     | Subject Type | Subject   | Subject Relation |
-|---------------|-------------|--------------|--------------|-----------|------------------|
-| team          | engineering | organization | organization | Acme Corp | -                |
-| team          | backend     | organization | organization | Acme Corp | -                |
-| team          | platform    | organization | organization | Acme Corp | -                |
-| team          | frontend    | organization | organization | Acme Corp | -                |
-
-**Team nesting (parent `child` child):**
-
-| Resource Type | Resource    | Relation | Subject Type | Subject  | Subject Relation |
-|---------------|-------------|----------|--------------|----------|------------------|
-| team          | engineering | child    | team         | backend  | -                |
-| team          | engineering | child    | team         | frontend | -                |
-| team          | backend     | child    | team         | platform | -                |
-
-**Team members:**
-
-| Resource Type | Resource | Relation | Subject Type | Subject | Subject Relation |
-|---------------|----------|----------|--------------|---------|------------------|
-| team          | platform | member   | user         | Alice   | -                |
-| team          | backend  | member   | user         | Bob     | -                |
-| team          | frontend | member   | user         | Charlie | -                |
-
-### Verify with Permission Tester
-
-Go to the **Permission Tester** tab and check:
-
-| Subject Type | Subject | Permission       | Resource Type | Resource    | Expected |
-|--------------|---------|------------------|---------------|-------------|----------|
-| user         | Alice   | effective_member | team          | engineering | **YES** (platform -> backend -> engineering) |
-| user         | Bob     | effective_member | team          | engineering | **YES** (backend -> engineering) |
-| user         | Charlie | effective_member | team          | engineering | **YES** (frontend -> engineering) |
-| user         | Diana   | effective_member | team          | engineering | **NO** (not in any team) |
-
-### What happened?
-
-The team hierarchy looks like this:
-
-```
-engineering (top-level)
-├── backend
-│   └── platform  ← Alice is a direct member here
-└── frontend      ← Charlie is a direct member here
-
-Bob is a direct member of backend.
+Temporary schema edit:
+```zed
+permission view = public_reader + read + write + admin
 ```
 
-The `effective_member` permission recurses through the `child` relation:
+5. Run validation and confirm one known failure appears.
+6. In `Schema` tab, restore the original expression, apply, and save `S3-RESTORED`.
 
-```
-permission effective_member = member + child->effective_member
+Restore schema line:
+```zed
+permission view = public_reader + read + write + admin + organization->view
 ```
 
-So `engineering.effective_member` = direct members + backend.effective_member + frontend.effective_member. This means Alice, Bob, and Charlie are all effective members of the engineering team, even though none of them are direct members.
+### Relationships to Add
+None.
+
+### Assertions to Add/Update
+| Change | Type | Subject | Permission | Resource | Expected |
+|--------|------|---------|------------|----------|----------|
+| Keep (canary) | `assertTrue` | `user:a1000000-0000-0000-0000-000000000003` | `view` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+
+### Run Validation
+1. Run once after the breaking edit: expect failure for the canary assertion.
+2. Run again after restore: expect all assertions pass.
+
+### Expected Result
+The canary assertion flips to fail during the checkpoint and returns to pass after restore.
+
+### If It Fails
+- Confirm you edited only the `permission view` expression and restored it exactly.
+- Confirm current schema is the restored version before continuing.
+
+---
+
+## Step 4: Team Structure and Recursive Membership
+
+### Goal
+Create team hierarchy and prove recursive `effective_member` behavior.
+
+### Actions (UI clicks)
+1. In Playground `Relationships` tab, add all relationships below.
+2. Open `Permission Tester` to spot-check `effective_member` before assertions if needed.
+
+### Relationships to Add
+| Resource Type | Resource ID | Relation | Subject Type | Subject ID | Subject Relation |
+|---------------|-------------|----------|--------------|------------|------------------|
+| `team` | `c3000000-0000-0000-0000-000000000001` | `organization` | `organization` | `b2000000-0000-0000-0000-000000000001` | - |
+| `team` | `c3000000-0000-0000-0000-000000000002` | `organization` | `organization` | `b2000000-0000-0000-0000-000000000001` | - |
+| `team` | `c3000000-0000-0000-0000-000000000003` | `organization` | `organization` | `b2000000-0000-0000-0000-000000000001` | - |
+| `team` | `c3000000-0000-0000-0000-000000000004` | `organization` | `organization` | `b2000000-0000-0000-0000-000000000001` | - |
+| `team` | `c3000000-0000-0000-0000-000000000001` | `child` | `team` | `c3000000-0000-0000-0000-000000000002` | - |
+| `team` | `c3000000-0000-0000-0000-000000000001` | `child` | `team` | `c3000000-0000-0000-0000-000000000004` | - |
+| `team` | `c3000000-0000-0000-0000-000000000002` | `child` | `team` | `c3000000-0000-0000-0000-000000000003` | - |
+| `team` | `c3000000-0000-0000-0000-000000000003` | `member` | `user` | `a1000000-0000-0000-0000-000000000001` | - |
+| `team` | `c3000000-0000-0000-0000-000000000002` | `member` | `user` | `a1000000-0000-0000-0000-000000000002` | - |
+| `team` | `c3000000-0000-0000-0000-000000000004` | `member` | `user` | `a1000000-0000-0000-0000-000000000003` | - |
+
+### Assertions to Add/Update
+| Change | Type | Subject | Permission | Resource | Expected |
+|--------|------|---------|------------|----------|----------|
+| Keep | `assertTrue` | `user:a1000000-0000-0000-0000-000000000003` | `view` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000001` | `effective_member` | `team:c3000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000002` | `effective_member` | `team:c3000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000003` | `effective_member` | `team:c3000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertFalse` | `user:a1000000-0000-0000-0000-000000000004` | `effective_member` | `team:c3000000-0000-0000-0000-000000000001` | Deny |
+
+### Run Validation
+In `Assertions` tab, click `Run Validation`.
+
+### Expected Result
+All assertions pass.
+
+### If It Fails
+- Confirm `child` direction is parent -> child.
+- Confirm user membership is set on child teams, not directly on engineering.
 
 ---
 
 ## Step 5: Team-Based Repository Write Access
 
-**Concept:** Grant repository write access to a team's `effective_member`. Team hierarchy cascades to repo access.
+### Goal
+Grant repository `write` via `team#effective_member` and verify push access.
 
-### Add this relationship
+### Actions (UI clicks)
+1. In Playground `Relationships` tab, add the relationship below.
+2. Verify UI outcome:
+   - Open <http://localhost:3000/api/auth/signout>
+   - Sign in as Bob
+   - Navigate to `Organizations` -> `Acme Corp` -> `backend-api`
+   - Confirm repository is visible and writable operations are available where expected
 
-| Resource Type | Resource    | Relation | Subject Type | Subject     | Subject Relation |
-|---------------|-------------|----------|--------------|-------------|------------------|
-| repository    | backend-api | write    | team         | engineering | effective_member |
+### Relationships to Add
+| Resource Type | Resource ID | Relation | Subject Type | Subject ID | Subject Relation |
+|---------------|-------------|----------|--------------|------------|------------------|
+| `repository` | `d4000000-0000-0000-0000-000000000001` | `write` | `team` | `c3000000-0000-0000-0000-000000000001` | `effective_member` |
 
-### Verify with Permission Tester
+### Assertions to Add/Update
+| Change | Type | Subject | Permission | Resource | Expected |
+|--------|------|---------|------------|----------|----------|
+| Keep | `assertFalse` | `user:a1000000-0000-0000-0000-000000000004` | `effective_member` | `team:c3000000-0000-0000-0000-000000000001` | Deny |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000001` | `push` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000002` | `push` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000003` | `push` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertFalse` | `user:a1000000-0000-0000-0000-000000000004` | `push` | `repository:d4000000-0000-0000-0000-000000000001` | Deny |
 
-| Subject Type | Subject | Permission | Resource Type | Resource    | Expected |
-|--------------|---------|------------|---------------|-------------|----------|
-| user         | Alice   | push       | repository    | backend-api | **YES** |
-| user         | Bob     | push       | repository    | backend-api | **YES** |
-| user         | Charlie | push       | repository    | backend-api | **YES** |
-| user         | Diana   | push       | repository    | backend-api | **NO** |
+### Run Validation
+In `Assertions` tab, click `Run Validation`.
 
-### What happened?
+### Expected Result
+All assertions pass.
 
-The repository `write` relation accepts `team#effective_member` as a subject:
-
-```
-relation write: user | team#effective_member
-```
-
-By granting `engineering#effective_member` write access, all effective members of the engineering team (alice, bob, charlie) can now `push` to backend-api. Diana has no team membership, so she cannot push.
-
-The `push` permission includes `write`:
-
-```
-permission push = admin + write + organization->admin
-```
-
----
-
-## Step 6: Direct Admin Access and Public Repos
-
-**Concept:** Direct user-level grants and wildcard public access with `user:*`.
-
-### Add these relationships
-
-| Resource Type | Resource    | Relation      | Subject Type | Subject | Subject Relation |
-|---------------|-------------|---------------|--------------|---------|------------------|
-| repository    | backend-api | admin         | user         | Alice   | -                |
-| repository    | docs        | public_reader | user         | *       | -                |
-
-> **Note:** For the public_reader relationship, type `*` (asterisk) in the Subject ID field. This is SpiceDB's wildcard syntax meaning "all users".
-
-### Verify with Permission Tester
-
-| Subject Type | Subject | Permission | Resource Type | Resource    | Expected |
-|--------------|---------|------------|---------------|-------------|----------|
-| user         | Alice   | delete     | repository    | backend-api | **YES** (direct admin) |
-| user         | Bob     | delete     | repository    | backend-api | **NO** (write only, not admin) |
-| user         | Eve     | view       | repository    | docs        | **YES** (public) |
-| user         | Eve     | view       | repository    | backend-api | **NO** (no access) |
-
-### What happened?
-
-Two different patterns demonstrated:
-
-1. **Direct user grant:** Alice gets `admin` directly on backend-api, giving her `delete` permission (which requires `admin`).
-
-2. **Wildcard public access:** `user:*` as `public_reader` means every user in the system can `view` the docs repo, even users from other organizations like Eve who has no other relationships.
+### If It Fails
+- Confirm Subject Relation is exactly `effective_member`.
+- Confirm relation is `write`, not `read`.
 
 ---
 
-## Step 7: Security Team (Read-Only Access)
+## Step 6: Direct Admin Access and Public Repository
 
-**Concept:** Separate read and write access. A security/audit team can view code without being able to modify it.
+### Goal
+Show direct user grant and wildcard public visibility.
 
-### Add these relationships
+### Actions (UI clicks)
+1. In Playground `Relationships` tab, add the two relationships below.
+2. Verify UI outcome for public access:
+   - Open <http://localhost:3000/api/auth/signout>
+   - Sign in as Eve
+   - Navigate to repository list/search
+   - Confirm `docs` is viewable while `backend-api` remains restricted
 
-| Resource Type | Resource    | Relation     | Subject Type | Subject   | Subject Relation |
-|---------------|-------------|--------------|--------------|-----------|------------------|
-| team          | security    | organization | organization | Acme Corp | -                |
-| team          | security    | member       | user         | Diana     | -                |
-| repository    | backend-api | read         | team         | security  | effective_member |
+### Relationships to Add
+| Resource Type | Resource ID | Relation | Subject Type | Subject ID | Subject Relation |
+|---------------|-------------|----------|--------------|------------|------------------|
+| `repository` | `d4000000-0000-0000-0000-000000000001` | `admin` | `user` | `a1000000-0000-0000-0000-000000000001` | - |
+| `repository` | `d4000000-0000-0000-0000-000000000003` | `public_reader` | `user` | `*` | - |
 
-### Verify with Permission Tester
+### Assertions to Add/Update
+| Change | Type | Subject | Permission | Resource | Expected |
+|--------|------|---------|------------|----------|----------|
+| Keep | `assertTrue` | `user:a1000000-0000-0000-0000-000000000002` | `push` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000001` | `delete` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertFalse` | `user:a1000000-0000-0000-0000-000000000002` | `delete` | `repository:d4000000-0000-0000-0000-000000000001` | Deny |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000005` | `view` | `repository:d4000000-0000-0000-0000-000000000003` | Allow |
+| Keep | `assertFalse` | `user:a1000000-0000-0000-0000-000000000005` | `view` | `repository:d4000000-0000-0000-0000-000000000001` | Deny |
 
-| Subject Type | Subject | Permission | Resource Type | Resource    | Expected |
-|--------------|---------|------------|---------------|-------------|----------|
-| user         | Diana   | pull       | repository    | backend-api | **YES** (read access) |
-| user         | Diana   | push       | repository    | backend-api | **NO** (no write access) |
-| user         | Diana   | view       | repository    | backend-api | **YES** (read implies view) |
+### Run Validation
+In `Assertions` tab, click `Run Validation`.
 
-### What happened?
+### Expected Result
+All assertions pass.
 
-Diana is on the security team, which has `read` access to backend-api. The schema separates read and write:
-
-```
-permission pull = admin + write + read + organization->member
-permission push = admin + write + organization->admin
-```
-
-`pull` includes `read`, but `push` requires `write` or `admin`. Diana can pull (clone/fetch) the repo but cannot push changes. This is a common pattern for security audit teams that need code visibility without modification rights.
-
----
-
-## Step 8: Branch Protection
-
-**Concept:** Fine-grained branch-level restrictions. Even users who can push to a repo may be blocked from pushing to protected branches.
-
-### Add these relationships
-
-| Resource Type | Resource         | Relation       | Subject Type | Subject  | Subject Relation |
-|---------------|------------------|----------------|--------------|----------|------------------|
-| branch        | backend-api main | repository     | repository   | backend-api | -             |
-| branch        | backend-api main | allowed_pusher | team         | platform | effective_member |
-
-### Verify with Permission Tester
-
-| Subject Type | Subject | Permission      | Resource Type | Resource         | Expected |
-|--------------|---------|-----------------|---------------|------------------|----------|
-| user         | Alice   | push_restricted | branch        | backend-api main | **YES** (platform member) |
-| user         | Bob     | push_restricted | branch        | backend-api main | **NO** (backend, not platform) |
-| user         | Charlie | push_restricted | branch        | backend-api main | **NO** (frontend, not platform) |
-
-### What happened?
-
-Even though Alice, Bob, and Charlie can all `push` to the backend-api repository (via the engineering team), only Alice can push to the protected `main` branch. The branch protection schema:
-
-```
-permission push_restricted = allowed_pusher + repository->admin
-```
-
-Only `allowed_pusher` (platform team) and repo admins can push to protected branches. Bob (backend team) and Charlie (frontend team) are blocked at the branch level despite having repo-level push access.
-
-This demonstrates **layered access control**: repo-level permissions are necessary but not sufficient for protected branches.
+### If It Fails
+- Confirm wildcard subject is exactly `*` with subject type `user`.
+- Confirm `admin` grant was applied to `backend-api`, not `docs`.
 
 ---
 
-## Step 9: Multi-Organization Isolation
+## Step 7: Security Team Read-Only Access
 
-**Concept:** Organizations are isolated from each other. Users in one org cannot see resources in another.
+### Goal
+Grant read-only repository access to security team and keep write denied.
 
-### Add these relationships
+### Actions (UI clicks)
+1. In Playground `Relationships` tab, add the three relationships below.
+2. Verify UI outcome:
+   - Open <http://localhost:3000/api/auth/signout>
+   - Sign in as Diana
+   - Navigate to `Acme Corp` -> `backend-api`
+   - Confirm she can view/read but cannot push
 
-| Resource Type | Resource  | Relation | Subject Type | Subject | Subject Relation |
-|---------------|-----------|----------|--------------|---------|------------------|
-| organization  | TechStart | owner    | user         | Eve     | -                |
-| organization  | TechStart | admin    | user         | Frank   | -                |
+### Relationships to Add
+| Resource Type | Resource ID | Relation | Subject Type | Subject ID | Subject Relation |
+|---------------|-------------|----------|--------------|------------|------------------|
+| `team` | `c3000000-0000-0000-0000-000000000005` | `organization` | `organization` | `b2000000-0000-0000-0000-000000000001` | - |
+| `team` | `c3000000-0000-0000-0000-000000000005` | `member` | `user` | `a1000000-0000-0000-0000-000000000004` | - |
+| `repository` | `d4000000-0000-0000-0000-000000000001` | `read` | `team` | `c3000000-0000-0000-0000-000000000005` | `effective_member` |
 
-### Verify
+### Assertions to Add/Update
+| Change | Type | Subject | Permission | Resource | Expected |
+|--------|------|---------|------------|----------|----------|
+| Keep | `assertFalse` | `user:a1000000-0000-0000-0000-000000000004` | `push` | `repository:d4000000-0000-0000-0000-000000000001` | Deny |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000004` | `pull` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000004` | `view` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
 
-- **Log in as Eve** -> Dashboard shows **TechStart only**, NOT Acme Corp
-- **Log in as Alice** -> Dashboard shows **Acme Corp only**, NOT TechStart
-- **Log in as Frank** -> Dashboard shows **TechStart only**
+### Run Validation
+In `Assertions` tab, click `Run Validation`.
 
-### What happened?
+### Expected Result
+All assertions pass.
 
-SpiceDB provides inherent isolation between organizations. Eve is the owner of TechStart but has no relationship to Acme Corp (except public repos from Step 6). Alice is the owner of Acme Corp but has no relationship to TechStart.
-
-There is no "super admin" or global visibility - access is strictly based on the relationships you define. This is a fundamental property of Relationship-Based Access Control (ReBAC).
-
----
-
-## Concept Summary
-
-| Step | Concept                    | Key Takeaway |
-|------|----------------------------|--------------|
-| 1    | Direct role assignment      | `owner` role implies `view` permission |
-| 2    | Role hierarchy              | Multiple roles (`owner`, `admin`, `member`) can grant the same permission |
-| 3    | Resource-org linking        | Org membership cascades to repo visibility |
-| 4    | Recursive team membership   | `effective_member` traverses the `child` relation up the team tree |
-| 5    | Subject relations           | `team#effective_member` grants access to all effective members |
-| 6    | Direct grants + wildcards   | Users can be granted access directly; `user:*` makes resources public |
-| 7    | Read/write separation       | Security teams can audit code without modification rights |
-| 8    | Branch protection           | Layered access: repo push + branch push are independent checks |
-| 9    | Org isolation               | No cross-org leakage without explicit relationships |
+### If It Fails
+- Confirm team membership is on `security` team.
+- Confirm repository relation is `read` with subject relation `effective_member`.
 
 ---
 
-## Resetting
+## Step 7A: Schema Checkpoint 2 (Expression Change Only)
 
-To start over, bring down the stack and remove volumes:
+### Goal
+Temporarily tighten `push` permission, observe assertion failure, then restore.
+
+### Actions (UI clicks)
+1. Open Playground `Versions` tab and save `S7-BASELINE`.
+2. Open `Schema` tab.
+3. Change repository push permission line from:
+   ```zed
+   permission push = write + admin
+   ```
+   to:
+   ```zed
+   permission push = admin
+   ```
+4. Apply schema and save `S7-PUSH-ADMIN-ONLY`.
+5. Run validation and confirm Bob push assertion fails.
+6. Restore:
+   ```zed
+   permission push = write + admin
+   ```
+7. Apply schema and save `S7-RESTORED`.
+
+### Relationships to Add
+None.
+
+### Assertions to Add/Update
+| Change | Type | Subject | Permission | Resource | Expected |
+|--------|------|---------|------------|----------|----------|
+| Keep (canary) | `assertTrue` | `user:a1000000-0000-0000-0000-000000000002` | `push` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+
+### Run Validation
+1. Run after temporary tightening: expect canary failure.
+2. Run after restore: expect all assertions pass.
+
+### Expected Result
+The canary assertion fails only during the temporary edit and passes after restore.
+
+### If It Fails
+- Confirm the push line was restored exactly to `write + admin`.
+- Confirm current schema version is `S7-RESTORED` before continuing.
+
+---
+
+## Step 8: Branch Protection Restriction
+
+### Goal
+Enforce branch-level restriction with `allowed_pusher`.
+
+### Actions (UI clicks)
+1. In Playground `Relationships` tab, add the two relationships below.
+2. Verify UI outcome:
+   - Open <http://localhost:3000/api/auth/signout>, sign in as Alice, and confirm restricted push path is allowed on `backend-api main`.
+   - Repeat for Bob and Charlie and confirm restricted push is denied.
+
+### Relationships to Add
+| Resource Type | Resource ID | Relation | Subject Type | Subject ID | Subject Relation |
+|---------------|-------------|----------|--------------|------------|------------------|
+| `branch` | `180b0000-0000-0000-0000-000000000001` | `repository` | `repository` | `d4000000-0000-0000-0000-000000000001` | - |
+| `branch` | `180b0000-0000-0000-0000-000000000001` | `allowed_pusher` | `team` | `c3000000-0000-0000-0000-000000000003` | `effective_member` |
+
+### Assertions to Add/Update
+| Change | Type | Subject | Permission | Resource | Expected |
+|--------|------|---------|------------|----------|----------|
+| Keep | `assertTrue` | `user:a1000000-0000-0000-0000-000000000002` | `push` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000001` | `push_restricted` | `branch:180b0000-0000-0000-0000-000000000001` | Allow |
+| Add | `assertFalse` | `user:a1000000-0000-0000-0000-000000000002` | `push_restricted` | `branch:180b0000-0000-0000-0000-000000000001` | Deny |
+| Add | `assertFalse` | `user:a1000000-0000-0000-0000-000000000003` | `push_restricted` | `branch:180b0000-0000-0000-0000-000000000001` | Deny |
+
+### Run Validation
+In `Assertions` tab, click `Run Validation`.
+
+### Expected Result
+All assertions pass.
+
+### If It Fails
+- Confirm branch `repository` relation points to `backend-api` UUID.
+- Confirm `allowed_pusher` points to `platform` team with `effective_member`.
+
+---
+
+## Step 9: Multi-Organization Isolation + Rollback Drill
+
+### Goal
+Prove cross-org isolation and validate rollback workflow.
+
+### Actions (UI clicks)
+1. In Playground `Relationships` tab, add TechStart ownership/admin relationships below.
+2. Verify UI outcome:
+   - Open <http://localhost:3000/api/auth/signout>
+   - Sign in as Eve -> `Dashboard` shows TechStart only
+   - Sign in as Alice -> `Dashboard` shows Acme only
+3. Open Playground `Versions` tab.
+4. Compare versions `S7-PUSH-ADMIN-ONLY` vs `S7-RESTORED`.
+5. Roll back to `S7-PUSH-ADMIN-ONLY`, run validation, observe push canary failure.
+6. Roll back to `S7-RESTORED`, run validation again.
+
+### Relationships to Add
+| Resource Type | Resource ID | Relation | Subject Type | Subject ID | Subject Relation |
+|---------------|-------------|----------|--------------|------------|------------------|
+| `organization` | `b2000000-0000-0000-0000-000000000002` | `owner` | `user` | `a1000000-0000-0000-0000-000000000005` | - |
+| `organization` | `b2000000-0000-0000-0000-000000000002` | `admin` | `user` | `a1000000-0000-0000-0000-000000000006` | - |
+
+### Assertions to Add/Update
+| Change | Type | Subject | Permission | Resource | Expected |
+|--------|------|---------|------------|----------|----------|
+| Keep | `assertFalse` | `user:a1000000-0000-0000-0000-000000000005` | `view` | `organization:b2000000-0000-0000-0000-000000000001` | Deny |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000005` | `view` | `organization:b2000000-0000-0000-0000-000000000002` | Allow |
+| Add | `assertTrue` | `user:a1000000-0000-0000-0000-000000000006` | `view` | `organization:b2000000-0000-0000-0000-000000000002` | Allow |
+| Add | `assertFalse` | `user:a1000000-0000-0000-0000-000000000001` | `view` | `organization:b2000000-0000-0000-0000-000000000002` | Deny |
+
+### Run Validation
+1. Run immediately after adding isolation relationships: expect pass.
+2. Run after rollback to `S7-PUSH-ADMIN-ONLY`: expect Bob push canary failure.
+3. Run after rollback back to `S7-RESTORED`: expect pass.
+
+### Expected Result
+Isolation assertions pass and rollback reproduces then resolves the known canary failure.
+
+### If It Fails
+- Confirm you rolled back to the correct named version.
+- Confirm schema returns to `S7-RESTORED` before finalizing.
+
+---
+
+## End-to-End Verification
+
+Run these checks in `Assertions` and confirm all pass at final state:
+
+| Scenario | Subject | Permission | Resource | Expected |
+|----------|---------|------------|----------|----------|
+| Owner can view org | `user:a1000000-0000-0000-0000-000000000001` | `view` | `organization:b2000000-0000-0000-0000-000000000001` | Allow |
+| Non-member cannot view other org | `user:a1000000-0000-0000-0000-000000000005` | `view` | `organization:b2000000-0000-0000-0000-000000000001` | Deny |
+| Org link grants repo view | `user:a1000000-0000-0000-0000-000000000003` | `view` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+| Recursive team membership works | `user:a1000000-0000-0000-0000-000000000001` | `effective_member` | `team:c3000000-0000-0000-0000-000000000001` | Allow |
+| Team write grants push | `user:a1000000-0000-0000-0000-000000000002` | `push` | `repository:d4000000-0000-0000-0000-000000000001` | Allow |
+| Public reader works | `user:a1000000-0000-0000-0000-000000000005` | `view` | `repository:d4000000-0000-0000-0000-000000000003` | Allow |
+| Branch restriction blocks non-platform | `user:a1000000-0000-0000-0000-000000000002` | `push_restricted` | `branch:180b0000-0000-0000-0000-000000000001` | Deny |
+| Branch restriction allows platform member | `user:a1000000-0000-0000-0000-000000000001` | `push_restricted` | `branch:180b0000-0000-0000-0000-000000000001` | Allow |
+| Cross-org isolation holds | `user:a1000000-0000-0000-0000-000000000001` | `view` | `organization:b2000000-0000-0000-0000-000000000002` | Deny |
+
+---
+
+## Reset and Rerun
+
+### Evolve Mode Reset (full learning flow)
+Use this when you want to start from minimal schema and re-run schema evolution:
 
 ```bash
 docker compose down -v
 SEED_SPICEDB=false docker compose up -d
 ```
 
-To load **all** permissions at once (skip the step-by-step):
+### Preloaded Mode Reset (fully developed schema + relations)
+Use this for rehearsal or time-constrained demos:
 
 ```bash
 docker compose down -v
-docker compose up -d
+SEED_SPICEDB=true docker compose up -d
 ```
+
+Preloaded Mode is valid for rehearsal, but it skips schema-building learning.

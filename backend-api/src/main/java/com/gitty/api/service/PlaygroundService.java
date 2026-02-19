@@ -138,7 +138,12 @@ public class PlaygroundService {
             // Check for valid definition syntax (basic pattern matching)
             for (int i = 0; i < lines.length; i++) {
                 String trimmed = lines[i].trim();
-                if (trimmed.startsWith("definition ") && !trimmed.matches("definition\\s+[a-z_][a-z0-9_]*\\s*\\{?")) {
+                // Allow:
+                // - definition resource {
+                // - definition user {}
+                // - definition user
+                if (trimmed.startsWith("definition ")
+                        && !trimmed.matches("definition\\s+[a-z_][a-z0-9_]*\\s*(\\{\\s*\\}|\\{)?\\s*")) {
                     errors.add(new ValidationError(i + 1, 1, "Invalid definition syntax: " + trimmed));
                 }
                 if (trimmed.startsWith("relation ") && !trimmed.matches("relation\\s+[a-z_][a-z0-9_]*\\s*:.*")) {
@@ -159,8 +164,11 @@ public class PlaygroundService {
                     for (String typeRef : typeRefs) {
                         String ref = typeRef.trim();
                         if (ref.isEmpty()) continue;
-                        // Extract base type (before # if present, and handle wildcard *)
-                        String baseType = ref.split("#")[0].split("\\*")[0].trim();
+                        // Extract base type from refs like:
+                        // - user
+                        // - team#effective_member
+                        // - user:*
+                        String baseType = extractBaseTypeFromRelationRef(ref);
                         if (!baseType.isEmpty() && !definedTypes.contains(baseType)) {
                             errors.add(new ValidationError(i + 1, 1,
                                     "Undefined type '" + baseType + "' referenced in relation. "
@@ -224,6 +232,24 @@ public class PlaygroundService {
                     List.of(new ValidationError(null, null, "Validation error: " + e.getMessage())),
                     List.of());
         }
+    }
+
+    private String extractBaseTypeFromRelationRef(String ref) {
+        String candidate = ref.trim();
+
+        // Strip subject relation (e.g., team#effective_member -> team).
+        int relationSeparator = candidate.indexOf('#');
+        if (relationSeparator >= 0) {
+            candidate = candidate.substring(0, relationSeparator);
+        }
+
+        // Strip wildcard/object suffix (e.g., user:* -> user).
+        int objectSeparator = candidate.indexOf(':');
+        if (objectSeparator >= 0) {
+            candidate = candidate.substring(0, objectSeparator);
+        }
+
+        return candidate.trim();
     }
 
     private boolean detectCycle(String node, Map<String, Set<String>> graph,

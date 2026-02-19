@@ -8,6 +8,7 @@ import { cn } from "@/lib/styles";
 import { swrFetcher } from "@/lib/api-client";
 import { applySchema, validateSchema, saveVersion } from "@/lib/playground-api";
 import { calculateDiff } from "@/lib/diff-utils";
+import { registerSpiceDbLanguage, type Monaco } from "@/lib/spicedb-intellisense";
 import SchemaToolbar from "./SchemaToolbar";
 import SaveVersionModal from "./SaveVersionModal";
 import ApplyConfirmDialog from "./ApplyConfirmDialog";
@@ -100,50 +101,40 @@ export default function SchemaEditor() {
   const handleSaveVersion = useCallback(
     async (name: string, description?: string) => {
       try {
+        const hasUnsavedChanges = schemaData?.schemaContent !== editorContent;
+
+        if (hasUnsavedChanges) {
+          // Save Version from editor should persist the edited schema, not only current backend schema.
+          const validation = await validateSchema(editorContent);
+          setValidationResult(validation);
+          if (!validation.valid) {
+            toast.error(`Schema has ${validation.errors.length} error(s) - fix before saving version`);
+            return;
+          }
+
+          await applySchema(editorContent, { name, description });
+          await mutate();
+          await globalMutate('/playground/schema/versions');
+          localStorage.removeItem("playground-schema-draft");
+          toast.success("Schema applied and version saved");
+          setShowSaveModal(false);
+          return;
+        }
+
         await saveVersion({ name, description });
+        await globalMutate('/playground/schema/versions');
         toast.success("Version saved");
         setShowSaveModal(false);
       } catch (err) {
         toast.error("Failed to save version: " + (err instanceof Error ? err.message : "Unknown error"));
       }
     },
-    []
+    [schemaData?.schemaContent, editorContent, mutate]
   );
 
   const handleEditorMount = useCallback((editor: unknown, monaco: unknown) => {
     editorRef.current = editor;
-    const m = monaco as {
-      languages: {
-        register: (lang: { id: string }) => void;
-        setMonarchTokensProvider: (id: string, tokens: unknown) => void;
-      };
-    };
-
-    // Register SpiceDB language
-    m.languages.register({ id: "spicedb" });
-    m.languages.setMonarchTokensProvider("spicedb", {
-      keywords: ["definition", "relation", "permission", "caveat"],
-      operators: ["+", "-", "|", "->", "#", "&"],
-      tokenizer: {
-        root: [
-          [/\/\/.*$/, "comment"],
-          [
-            /[a-zA-Z_]\w*/,
-            {
-              cases: {
-                "@keywords": "keyword",
-                "@default": "identifier",
-              },
-            },
-          ],
-          [/[{}()]/, "delimiter.bracket"],
-          [/[+\-|#]/, "operator"],
-          [/->/, "operator"],
-          [/:/, "delimiter"],
-          [/\*/, "operator"],
-        ],
-      },
-    });
+    registerSpiceDbLanguage(monaco as Monaco);
   }, []);
 
   const hasChanges = schemaData?.schemaContent !== editorContent;
@@ -207,6 +198,10 @@ export default function SchemaEditor() {
               tabSize: 4,
               wordWrap: "off",
               folding: true,
+              quickSuggestions: true,
+              suggestOnTriggerCharacters: true,
+              acceptSuggestionOnEnter: "on",
+              tabCompletion: "on",
             }}
           />
         )}

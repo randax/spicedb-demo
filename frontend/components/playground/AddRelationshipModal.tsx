@@ -4,20 +4,16 @@ import { useState, useCallback } from "react";
 import { createRelationship, searchUsers, searchOrganizations, searchTeams, searchRepositories, searchPullRequests, searchBranches } from "@/lib/playground-api";
 import type { EntityOption } from "@/types/playground";
 import SearchableDropdown from "@/components/ui/SearchableDropdown";
+import {
+  FRONTEND_RELATIONS_BY_TYPE,
+  FRONTEND_RESOURCE_TYPES,
+  FRONTEND_SUBJECT_TYPES,
+  type FrontendResourceType,
+  type FrontendSubjectType,
+} from "@/lib/playground-schema-compat";
 import toast from "react-hot-toast";
 
-const RESOURCE_TYPES = ["organization", "team", "repository", "pull_request", "branch"];
-const SUBJECT_TYPES = ["user", "team", "organization", "repository", "pull_request", "branch"];
-
-const RELATIONS_BY_TYPE: Record<string, string[]> = {
-  organization: ["owner", "admin", "member", "billing"],
-  team: ["organization", "child", "member"],
-  repository: ["organization", "admin", "write", "read", "public_reader"],
-  pull_request: ["repository", "author", "reviewer"],
-  branch: ["repository", "allowed_pusher", "allowed_deleter"],
-};
-
-const ENTITY_SEARCH_MAP: Record<string, (q?: string) => Promise<EntityOption[]>> = {
+const ENTITY_SEARCH_MAP: Record<FrontendSubjectType, (q?: string) => Promise<EntityOption[]>> = {
   user: searchUsers,
   organization: searchOrganizations,
   team: searchTeams,
@@ -32,10 +28,10 @@ interface AddRelationshipModalProps {
 }
 
 export default function AddRelationshipModal({ onCreated, onClose }: AddRelationshipModalProps) {
-  const [resourceType, setResourceType] = useState("repository");
+  const [resourceType, setResourceType] = useState<FrontendResourceType>("repository");
   const [resourceId, setResourceId] = useState("");
   const [relation, setRelation] = useState("");
-  const [subjectType, setSubjectType] = useState("user");
+  const [subjectType, setSubjectType] = useState<FrontendSubjectType>("user");
   const [subjectId, setSubjectId] = useState("");
   const [subjectRelation, setSubjectRelation] = useState("");
   const [isCreating, setIsCreating] = useState(false);
@@ -46,7 +42,7 @@ export default function AddRelationshipModal({ onCreated, onClose }: AddRelation
   const [resourceLoading, setResourceLoading] = useState(false);
   const [subjectLoading, setSubjectLoading] = useState(false);
 
-  const relations = RELATIONS_BY_TYPE[resourceType] || [];
+  const relations = FRONTEND_RELATIONS_BY_TYPE[resourceType] || [];
 
   const handleResourceSearch = useCallback(
     async (query: string) => {
@@ -118,14 +114,14 @@ export default function AddRelationshipModal({ onCreated, onClose }: AddRelation
               <select
                 value={resourceType}
                 onChange={(e) => {
-                  setResourceType(e.target.value);
+                  setResourceType(e.target.value as FrontendResourceType);
                   setRelation("");
                   setResourceId("");
                   setResourceOptions([]);
                 }}
                 className="w-full text-sm rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1.5"
               >
-                {RESOURCE_TYPES.map((type) => (
+                {FRONTEND_RESOURCE_TYPES.map((type) => (
                   <option key={type} value={type}>
                     {type}
                   </option>
@@ -174,13 +170,13 @@ export default function AddRelationshipModal({ onCreated, onClose }: AddRelation
               <select
                 value={subjectType}
                 onChange={(e) => {
-                  setSubjectType(e.target.value);
+                  setSubjectType(e.target.value as FrontendSubjectType);
                   setSubjectId("");
                   setSubjectOptions([]);
                 }}
                 className="w-full text-sm rounded-md border border-[var(--color-border)] bg-[var(--color-bg)] px-2 py-1.5"
               >
-                {SUBJECT_TYPES.map((type) => (
+                {FRONTEND_SUBJECT_TYPES.map((type) => (
                   <option key={type} value={type}>
                     {type}
                   </option>

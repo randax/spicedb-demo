@@ -51,6 +51,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/auth/**").permitAll()
                         .requestMatchers("/actuator/health").permitAll()
                         .requestMatchers("/api/health").permitAll()
+                        // SockJS performs unauthenticated HTTP handshakes on /ws/** before STOMP frames.
+                        // In this app, websocket clients connect directly to backend (not via auth proxy),
+                        // so we must allow the handshake path to avoid 401 reconnect loops.
+                        .requestMatchers("/ws/**").permitAll()
                         .anyRequest().authenticated())
                 .oauth2Login(oauth2 -> oauth2
                         .userInfoEndpoint(userInfo -> userInfo
