@@ -85,6 +85,12 @@ transition: fade
 <!--
 Timebox: 0:30
 Goal: Set promise and destination.
+Talk track:
+- Open with one sentence: access control failures are still the most common production security bug.
+- Promise outcome: by the end, the audience will see a concrete pattern to centralize authz checks.
+- Mention the structure: problem, model, architecture, then live demo.
+Transition:
+- "Before the technical part, quick context on who I am and why this topic matters to my day job."
 -->
 
 ---
@@ -103,8 +109,6 @@ Goal: Set promise and destination.
     <ul style="line-height: 1.8; font-size: 1.05rem; margin: 0; padding-left: 1.1rem;">
       <li>Øyvind Randa</li>
       <li>Solution Architect at Nextgentel</li>
-      <li>Focus: secure platform and cloud-native delivery</li>
-      <li>Today: practical authorization that survives scale</li>
     </ul>
   </div>
 </div>
@@ -113,6 +117,12 @@ Goal: Set promise and destination.
 <!--
 Timebox: 0:30
 Goal: Credibility and context.
+Talk track:
+- Brief intro only: name, role, and the kind of platform problems you solve.
+- Position this talk as practical engineering, not pure theory.
+- Keep this short to preserve time for the demo.
+Transition:
+- "This conversation is timely for the cloud-native audience we have here."
 -->
 
 ---
@@ -132,7 +142,6 @@ Goal: Credibility and context.
       <li>26th and 27th of October</li>
       <li>Kulturhuset</li>
       <li><a href="https://cloudnativedays.no" target="_blank">cloudnativedays.no</a></li>
-      <li>Why now: policy drift is a platform reliability problem</li>
     </ul>
   </div>
 </div>
@@ -141,6 +150,11 @@ Goal: Credibility and context.
 <!--
 Timebox: 0:30
 Goal: Event relevance and momentum.
+Talk track:
+- Call out the event and audience context: teams building distributed systems face distributed authorization problems.
+- Mention this deck is tuned for engineers who must make security decisions in code and operations.
+Transition:
+- "Now let’s anchor on why this is still a top risk."
 -->
 
 ---
@@ -158,6 +172,12 @@ Goal: Event relevance and momentum.
 <!--
 Timebox: 1:30
 Goal: Stakes and urgency.
+Talk track:
+- Use one relatable exploit story: changing an ID in a URL/API and seeing someone else’s data.
+- Emphasize impact: trust damage, incident response cost, and compliance risk.
+- Point to OWASP A01 as external validation, not fear language.
+Transition:
+- "Most teams know authentication well; the failures happen in authorization."
 -->
 
 ---
@@ -177,6 +197,12 @@ Goal: Stakes and urgency.
 <!--
 Timebox: 1:00
 Goal: Remove terminology confusion.
+Talk track:
+- Keep the distinction simple: authN identifies, authZ decides allowed actions.
+- Repeat the key line: logged in does not mean authorized for this object.
+- Note that many BAC bugs come from blending these concerns.
+Transition:
+- "When authZ logic is spread in code, drift starts."
 -->
 
 ---
@@ -198,6 +224,12 @@ if (!canWriteRepo(user, repoId)) throw forbidden();
 <!--
 Timebox: 1:00
 Goal: Root cause before introducing tool.
+Talk track:
+- Walk the code snippet quickly and point at the missing check comment as the real failure mode.
+- Stress this is not developer negligence; it is a system design problem.
+- Explain that duplicated checks create uneven coverage over time.
+Transition:
+- "So what does a better pattern prevent in practice?"
 -->
 
 ---
@@ -213,6 +245,12 @@ Goal: Root cause before introducing tool.
 <!--
 Timebox: 1:45
 Goal: Merge mistake 1 and 2 with one micro-template.
+Talk track:
+- Explain two common bug classes: object-level read bypass and action-level privilege bypass.
+- State the counterpattern: check permission for every protected action path.
+- Mention testing discipline: positive and negative authorization tests.
+Transition:
+- "Now the fix in one slide."
 -->
 
 ---
@@ -231,6 +269,84 @@ SpiceDB externalizes authorization into three parts:
 <!--
 Timebox: 1:00
 Goal: Introduce fix in plain terms.
+Talk track:
+- Define the three moving parts clearly: schema, relationships, checks.
+- Explain why this is simpler than scattered role checks: one policy model, many enforcement points.
+- Keep wording operational: this is how you build and run authorization, not just model it.
+Transition:
+- "If you want to run this, what do you need in cloud vs on-prem?"
+-->
+
+---
+
+# What You Need to Run SpiceDB
+
+| Area | AuthZed Cloud | On-Prem |
+| --- | --- | --- |
+| Platform | AuthZed project + deployment | Your K8s/VM deployment |
+| Access | Service account + token | gRPC auth (preshared key or mTLS) |
+| Data layer | Managed by AuthZed | Supported datastore + migrations + backups |
+| Operations | AuthZed handles scaling/upgrades | You own scaling, upgrades, monitoring |
+
+- In both modes, your app still writes schema, writes relationships, and runs permission checks.
+
+Sources:
+- [AuthZed Cloud guide](https://authzed.com/docs/authzed/guides/cloud)
+- [Deploying SpiceDB operator](https://authzed.com/docs/spicedb/ops/deploying-spicedb-operator)
+
+<!--
+Timebox: 1:00
+Goal: Clarify practical deployment prerequisites for Cloud vs On-Prem.
+Talk track:
+- Cloud gives managed operations; on-prem gives control and responsibility.
+- Highlight what stays identical in both modes: schema writes, relationship writes, and checks from app code.
+- Frame decision criteria: team operational maturity, compliance, and ownership preference.
+Transition:
+- "Regardless of deployment, app integration looks like this."
+-->
+
+---
+class: compact-schema
+---
+
+# Simple Java Integration (Illustrative)
+
+```java
+var channel = ManagedChannelBuilder.forTarget("<spicedb-endpoint>")
+    .usePlaintext()
+    .build();
+var stub = PermissionsServiceGrpc.newBlockingStub(channel)
+    .withCallCredentials(new BearerToken("<token>"));
+var request = CheckPermissionRequest.newBuilder()
+    .setResource(ObjectReference.newBuilder()
+        .setObjectType("organization")
+        .setObjectId("<org-id>")
+        .build())
+    .setPermission("view")
+    .setSubject(SubjectReference.newBuilder()
+        .setObject(ObjectReference.newBuilder()
+            .setObjectType("user")
+            .setObjectId("<user-id>")
+            .build())
+        .build())
+    .build();
+
+boolean allowed = stub.checkPermission(request).getPermissionship()
+    == CheckPermissionResponse.Permissionship.PERMISSIONSHIP_HAS_PERMISSION;
+```
+
+Source: [Discovering SpiceDB](https://authzed.com/docs/spicedb/getting-started/discovering-spicedb), [First Steps](https://authzed.com/docs/spicedb/getting-started/first-steps)
+
+<!--
+Timebox: 1:15
+Goal: Show a minimal integration shape without operational setup.
+Note: Code is intentionally illustrative, not copy/paste runnable.
+Talk track:
+- Narrate the flow: create client, build check request, get allow/deny.
+- Emphasize where this belongs: every protected API or git operation boundary.
+- Keep policy logic out of handlers; handler should consume decision, not invent rules.
+Transition:
+- "Under the hood, this works because permissions are graph traversal."
 -->
 
 ---
@@ -252,6 +368,12 @@ graph LR
 <!--
 Timebox: 1:15
 Goal: Build intuition before formal model.
+Talk track:
+- Read the graph left-to-right: user to team to parent team to repository action.
+- Explain this as path-based authorization, not hardcoded role branching.
+- Mention debuggability: paths are easier to reason about than scattered if-statements.
+Transition:
+- "This graph intuition maps directly to Zanzibar’s tuple model."
 -->
 
 ---
@@ -273,6 +395,12 @@ repository:backend-api#writer@user:alice
 <!--
 Timebox: 1:15
 Goal: Minimal theoretical grounding.
+Talk track:
+- Introduce tuple grammar once: object#relation@subject.
+- Explain set algebra operators as permission composition primitives.
+- Keep this grounded: every check is membership in a computed userset.
+Transition:
+- "Let’s map that to SpiceDB schema language."
 -->
 
 class: compact-schema
@@ -298,6 +426,12 @@ Source: [AuthZed - Schema Language Reference](https://authzed.com/docs/spicedb/c
 <!--
 Timebox: 1:15
 Goal: Cover object definitions and relationship tuples clearly.
+Talk track:
+- Object definitions are type boundaries; relations are typed edge definitions.
+- Point out safety benefit: invalid subject/resource combinations are blocked by schema.
+- Use tuple example to connect abstract model to actual stored data.
+Transition:
+- "Relations store facts; permissions express behavior."
 -->
 
 ---
@@ -325,6 +459,12 @@ Source: [AuthZed - Schema Language Reference](https://authzed.com/docs/spicedb/c
 <!--
 Timebox: 1:15
 Goal: Explain permission modeling as computed authorization.
+Talk track:
+- Relations are runtime facts; permissions are computed sets over those facts.
+- Recommend action-based permission names (`view`, `push`) for readability and testing.
+- Explain this keeps business logic and authorization logic cleanly separated.
+Transition:
+- "Next, inheritance across object boundaries with arrow traversal."
 -->
 
 ---
@@ -354,6 +494,12 @@ Source: [AuthZed - Arrow operator](https://authzed.com/docs/spicedb/concepts/sch
 <!--
 Timebox: 1:15
 Goal: Explain traversal and inherited access.
+Talk track:
+- Explain `->` as graph hop from related object to permission/relation on target.
+- Show inheritance example: org visibility granting repo visibility.
+- Guidance: prefer targeting permissions on the right side for maintainability.
+Transition:
+- "Now delegated membership through subject relationships."
 -->
 
 ---
@@ -382,6 +528,12 @@ Source: [AuthZed - Subject Relations](https://authzed.com/docs/spicedb/concepts/
 <!--
 Timebox: 1:15
 Goal: Cover subject relationships and delegated membership.
+Talk track:
+- Explain `type#relation` as granting to a set, not a single principal.
+- Value proposition: grant once to a group/team and reuse membership.
+- Mention this avoids tuple explosion and manual sync mistakes.
+Transition:
+- "For public access use-cases, there is wildcard support with guardrails."
 -->
 
 ---
@@ -407,6 +559,12 @@ Source: [AuthZed - Wildcards](https://authzed.com/docs/spicedb/concepts/schema)
 <!--
 Timebox: 1:00
 Goal: Explain wildcard behavior and safety boundary.
+Talk track:
+- Clarify wildcard means intentionally public for that relation.
+- Warn that wildcard should be isolated to explicit public use-cases.
+- Reinforce default stance: sensitive resources stay on explicit relations.
+Transition:
+- "For context-based rules, use caveats instead of ad hoc logic."
 -->
 
 ---
@@ -435,6 +593,12 @@ Source: [AuthZed - Caveats](https://authzed.com/docs/spicedb/concepts/caveats)
 <!--
 Timebox: 1:30
 Goal: Cover conditional authorization with caveats.
+Talk track:
+- Caveats make relationships conditional on request context.
+- Explain conditional result concept: permission can require context evaluation.
+- Position caveats as controlled ABAC within the same policy model.
+Transition:
+- "Now map this to tenant safety and policy drift prevention."
 -->
 
 ---
@@ -450,6 +614,12 @@ Goal: Cover conditional authorization with caveats.
 <!--
 Timebox: 1:45
 Goal: Cover mistake 3, 4, and 5 compactly.
+Talk track:
+- Explain the three operational risks: tenant boundary leaks, policy drift, and poor denial observability.
+- Counterpattern: encode boundaries in schema and validate with deny-first tests.
+- Mention traceability: reasoned deny results help incident response and audits.
+Transition:
+- "With concepts in place, let's switch to the live demo."
 -->
 
 ---
@@ -461,6 +631,9 @@ Goal: Cover mistake 3, 4, and 5 compactly.
 <!--
 Timebox: 0:15
 Goal: Hard transition into live execution.
+Talk track:
+- Reset audience expectation: now we validate claims in running software.
+- Tell them what to watch: relation changes, assertions, and visible UI outcomes.
 -->
 
 ---
@@ -493,6 +666,12 @@ graph LR
 <!--
 Timebox: 1:30
 Goal: Connect model to runtime architecture.
+Talk track:
+- Walk both request paths: web API and git protocol.
+- Highlight shared authorization dependency: both call SpiceDB for decisions.
+- Repeat core message: one policy model, multiple enforcement points.
+Transition:
+- "Here is the domain vocabulary used in the demo data and schema."
 -->
 
 ---
@@ -523,6 +702,12 @@ graph TD
 <!--
 Timebox: 1:00
 Goal: Anchor resource vocabulary.
+Talk track:
+- Define each object type once so the demo terms are unambiguous.
+- Call out recursive teams and inherited effects as key behavior to watch.
+- Tell audience this vocabulary maps 1:1 to schema and relationship tuples.
+Transition:
+- "From here, move into demo steps and show permission outcomes live."
 -->
 
 ---
@@ -543,6 +728,10 @@ Source: [Pang et al. (USENIX ATC 2019)](https://www.usenix.org/conference/atc19/
 <!--
 Timebox: 1:00 (optional)
 Goal: Optional theory support during Q&A.
+Talk track:
+- Use this only if asked why this model is trusted at scale.
+- Keep it short: consistency + global scale + tuple model lineage.
+- Return quickly to practical implications.
 -->
 
 ---
@@ -560,6 +749,10 @@ hide: true
 <!--
 Timebox: 1:00 (optional)
 Goal: Optional practical guidance in Q&A.
+Talk track:
+- Present as implementation checklist, not abstract principles.
+- Emphasize central decision service and thin app handlers.
+- Mention consistency tokens when discussing read-after-write expectations.
 -->
 
 ---
@@ -588,4 +781,8 @@ Narrative order:
 <!--
 Timebox: 1:00 (fallback only)
 Goal: Keep presentation resilient under demo failure.
+Talk track:
+- If live demo breaks, narrate the same storyline with screenshots.
+- Keep sequence tight: model -> path -> decision -> OWASP mitigation.
+- End with the same takeaway: centralized policy reduces BAC risk and drift.
 -->
